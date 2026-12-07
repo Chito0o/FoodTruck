@@ -203,7 +203,7 @@ function showToast(msg) {
   setTimeout(() => toast.classList.remove('show'), 2800);
 }
 
-// ================= NAVEGACIÓN POR ROLES =================
+// ================= NAVEGACIÓN Y LOGIN HÍBRIDO =================
 const roleConfig = {
   cajero: {
     label: 'Cajero',
@@ -231,12 +231,64 @@ const roleConfig = {
   }
 };
 
-function loginAs(role) {
+// Mapeo entre el nombre del rol en la tabla de usuarios y la clave interna del sistema
+const roleNameToKey = {
+  'Cajero': 'cajero',
+  'Operario': 'operario',
+  'Administrador': 'administrador',
+  'Administrador de sistema': 'sysadmin'
+};
+
+function handleCredentialLogin(e) {
+  e.preventDefault();
+  const inputUser = document.getElementById('login-user').value.trim();
+  const inputPass = document.getElementById('login-pass').value.trim();
+  const errorBox = document.getElementById('login-error');
+
+  if (!inputUser || !inputPass) {
+    errorBox.textContent = 'Debes ingresar tu identificación y contraseña.';
+    errorBox.classList.remove('hidden');
+    return;
+  }
+
+  // Buscar coincidencia en los usuarios registrados en el módulo SysAdmin
+  const matchedUser = users.find(u =>
+    u.name.toLowerCase().includes(inputUser.toLowerCase()) ||
+    u.role.toLowerCase() === inputUser.toLowerCase()
+  );
+
+  if (matchedUser) {
+    if (!matchedUser.active) {
+      errorBox.textContent = `Acceso denegado: la cuenta de "${matchedUser.name}" está inactiva.`;
+      errorBox.classList.remove('hidden');
+      return;
+    }
+    errorBox.classList.add('hidden');
+    const mappedRole = roleNameToKey[matchedUser.role] || 'cajero';
+    loginAs(mappedRole, matchedUser.name);
+    showToast(`Bienvenido/a, ${matchedUser.name}`);
+  } else {
+    // Si es un usuario simulado nuevo no listado en la tabla, ingresa con perfil operativo por defecto
+    errorBox.classList.add('hidden');
+    loginAs('cajero', inputUser);
+    showToast(`Sesión iniciada como ${inputUser}`);
+  }
+}
+
+function loginAs(role, displayUser = null) {
   currentRole = role;
   document.getElementById('login-screen').classList.add('app-hidden');
   document.getElementById('app-shell').classList.remove('app-hidden');
   document.getElementById('quick-role-select').value = role;
-  document.getElementById('active-role-badge').textContent = 'Rol: ' + roleConfig[role].label;
+
+  const badgeText = displayUser
+    ? `Rol: ${roleConfig[role].label} (${displayUser})`
+    : `Rol: ${roleConfig[role].label}`;
+  document.getElementById('active-role-badge').textContent = badgeText;
+
+  // Limpiar campos del formulario de login
+  const loginForm = document.getElementById('login-form');
+  if (loginForm) loginForm.reset();
 
   const tabsNav = document.getElementById('role-tabs');
   tabsNav.innerHTML = '';
@@ -254,6 +306,8 @@ function loginAs(role) {
 }
 
 function logout() {
+  const errorBox = document.getElementById('login-error');
+  if (errorBox) errorBox.classList.add('hidden');
   document.getElementById('app-shell').classList.add('app-hidden');
   document.getElementById('login-screen').classList.remove('app-hidden');
 }

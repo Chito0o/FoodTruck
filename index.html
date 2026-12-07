@@ -8,7 +8,7 @@
 </head>
 <body>
 
-  <!-- PANTALLA DE LOGIN / SELECCIÓN DE ROL -->
+  <!-- PANTALLA DE LOGIN HÍBRIDO (IDENTIFICACIÓN SIMULADA + ACCESO RÁPIDO) -->
   <div id="login-screen" class="login-wrapper">
     <div class="login-card">
       <div class="login-brand">
@@ -17,26 +17,49 @@
         <p>Sistema de Gestión Operativa y Administrativa</p>
       </div>
 
+      <!-- Formulario de identificación simulado -->
+      <form id="login-form" class="login-form" onsubmit="handleCredentialLogin(event)">
+        <div id="login-error" class="login-error hidden"></div>
+
+        <div class="form-group">
+          <label for="login-user">Usuario / Identificación</label>
+          <input type="text" id="login-user" placeholder="Ej: Viviana Núñez o cajero" required />
+        </div>
+
+        <div class="form-group">
+          <label for="login-pass">Contraseña / PIN</label>
+          <input type="password" id="login-pass" placeholder="••••••••" required />
+        </div>
+
+        <button type="submit" class="btn-primary full-width">Iniciar Sesión</button>
+      </form>
+
+      <!-- Divisor visual -->
+      <div class="login-divider">
+        <span>O acceso rápido (Modo Prueba / QA)</span>
+      </div>
+
+      <!-- Botones originales de acceso rápido por perfil -->
       <div class="role-grid">
-        <button class="role-btn" onclick="loginAs('cajero')">
+        <button type="button" class="role-btn" onclick="loginAs('cajero', 'Cajero (Modo Prueba)')">
           <span class="role-tag">ATENCIÓN</span>
           <strong>Cajero</strong>
           <small>Toma de pedidos, personalizador, descuentos y estado de entrega</small>
         </button>
 
-        <button class="role-btn" onclick="loginAs('operario')">
+        <button type="button" class="role-btn" onclick="loginAs('operario', 'Operario (Modo Prueba)')">
           <span class="role-tag">COCINA / STOCK</span>
           <strong>Operario</strong>
           <small>Comandas priorizadas, recetario e inventario</small>
         </button>
 
-        <button class="role-btn" onclick="loginAs('administrador')">
+        <button type="button" class="role-btn" onclick="loginAs('administrador', 'Administrador (Modo Prueba)')">
           <span class="role-tag">GESTIÓN</span>
           <strong>Administrador</strong>
           <small>Menú, recetas con insumos reales, alertas y reportes</small>
         </button>
 
-        <button class="role-btn" onclick="loginAs('sysadmin')">
+        <button type="button" class="role-btn" onclick="loginAs('sysadmin', 'Admin. Sistema (Modo Prueba)')">
           <span class="role-tag">SEGURIDAD</span>
           <strong>Admin. de Sistema</strong>
           <small>Usuarios, roles y respaldo de órdenes</small>

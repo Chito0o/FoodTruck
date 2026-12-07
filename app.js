@@ -1,0 +1,1203 @@
+// ================= ESTADO INICIAL DEL SISTEMA (CON DATOS DE PRUEBA) =================
+let currentRole = 'cajero';
+let currentMenuFilter = 'todos';
+let orderCounter = 5;
+let cashierCompletedCompact = null; // null = automático (compacto si >= 4), true/false = manual
+let kitchenCompletedCompact = null;
+
+// ================= INSUMOS CON UNIDAD DE COMPRA, RENDIMIENTO Y PRECIO EXTRA =================
+let supplies = [
+  { id: 1, name: 'Pan Brioche', unit: 'unid', purchaseUnit: 'Bolsa (12 unid)', portionsPerUnit: 12, stock: 38, min: 15, extraPrice: 500 },
+  { id: 2, name: 'Carne Vacuno 150g', unit: 'unid', purchaseUnit: 'Caja (10 unid)', portionsPerUnit: 10, stock: 32, min: 12, extraPrice: 1500 },
+  { id: 3, name: 'Queso Cheddar', unit: 'láminas', purchaseUnit: 'Paquete (24 láminas)', portionsPerUnit: 24, stock: 48, min: 20, extraPrice: 600 },
+  { id: 4, name: 'Tocino Ahumado', unit: 'tiras', purchaseUnit: 'Paquete (15 tiras)', portionsPerUnit: 15, stock: 7, min: 12, extraPrice: 800 },      // BAJO STOCK
+  { id: 5, name: 'Palta Molida', unit: 'porciones', purchaseUnit: 'Kg de palta', portionsPerUnit: 8, stock: 5, min: 10, extraPrice: 700 },          // BAJO STOCK
+  { id: 6, name: 'Tomate', unit: 'porciones', purchaseUnit: 'Tomate entero', portionsPerUnit: 6, stock: 24, min: 10, extraPrice: 300 },
+  { id: 7, name: 'Cebolla Caramelizada', unit: 'porciones', purchaseUnit: 'Kg de cebolla', portionsPerUnit: 10, stock: 19, min: 8, extraPrice: 400 },
+  { id: 8, name: 'Bebida Lata 350cc', unit: 'unid', purchaseUnit: 'Pack (6 latas)', portionsPerUnit: 6, stock: 44, min: 15, extraPrice: 1500 },
+  { id: 9, name: 'Agua Mineral 500cc', unit: 'unid', purchaseUnit: 'Pack (6 botellas)', portionsPerUnit: 6, stock: 36, min: 12, extraPrice: 1200 },
+  { id: 10, name: 'Jugo Natural 350cc', unit: 'unid', purchaseUnit: 'Caja (6 jugos)', portionsPerUnit: 6, stock: 6, min: 10, extraPrice: 2000 },     // BAJO STOCK
+  { id: 11, name: 'Lechuga', unit: 'porciones', purchaseUnit: 'Cabeza de lechuga', portionsPerUnit: 10, stock: 30, min: 10, extraPrice: 300 }
+];
+
+let menuProducts = [
+  {
+    id: 1,
+    icon: '🍔',
+    name: 'Hamburguesa Clásica',
+    category: 'Hamburguesas',
+    price: 4500,
+    prepTime: 6,
+    recipe: [
+      { supplyId: 1, name: 'Pan Brioche', qty: 1 },
+      { supplyId: 2, name: 'Carne Vacuno 150g', qty: 1 },
+      { supplyId: 6, name: 'Tomate', qty: 1 },
+      { supplyId: 11, name: 'Lechuga', qty: 1 }
+    ]
+  },
+  {
+    id: 2,
+    icon: '🥓',
+    name: 'Hamburguesa Queso Tocino',
+    category: 'Hamburguesas',
+    price: 5500,
+    prepTime: 8,
+    recipe: [
+      { supplyId: 1, name: 'Pan Brioche', qty: 1 },
+      { supplyId: 2, name: 'Carne Vacuno 150g', qty: 1 },
+      { supplyId: 3, name: 'Queso Cheddar', qty: 2 },
+      { supplyId: 4, name: 'Tocino Ahumado', qty: 2 }
+    ]
+  },
+  {
+    id: 3,
+    icon: '🥑',
+    name: 'Hamburguesa Italiana',
+    category: 'Hamburguesas',
+    price: 5200,
+    prepTime: 7,
+    recipe: [
+      { supplyId: 1, name: 'Pan Brioche', qty: 1 },
+      { supplyId: 2, name: 'Carne Vacuno 150g', qty: 1 },
+      { supplyId: 5, name: 'Palta Molida', qty: 1 },
+      { supplyId: 6, name: 'Tomate', qty: 1 },
+      { supplyId: 11, name: 'Lechuga', qty: 1 }
+    ]
+  },
+  {
+    id: 4,
+    icon: '🔥',
+    name: 'Hamburguesa BBQ Crispy',
+    category: 'Hamburguesas',
+    price: 5900,
+    prepTime: 9,
+    recipe: [
+      { supplyId: 1, name: 'Pan Brioche', qty: 1 },
+      { supplyId: 2, name: 'Carne Vacuno 150g', qty: 1 },
+      { supplyId: 3, name: 'Queso Cheddar', qty: 1 },
+      { supplyId: 7, name: 'Cebolla Caramelizada', qty: 1 }
+    ]
+  },
+  {
+    id: 5,
+    icon: '🥤',
+    name: 'Bebida Lata 350cc',
+    category: 'Bebidas',
+    price: 1500,
+    prepTime: 1,
+    recipe: [{ supplyId: 8, name: 'Bebida Lata 350cc', qty: 1 }]
+  },
+  {
+    id: 6,
+    icon: '💧',
+    name: 'Agua Mineral 500cc',
+    category: 'Bebidas',
+    price: 1200,
+    prepTime: 1,
+    recipe: [{ supplyId: 9, name: 'Agua Mineral 500cc', qty: 1 }]
+  },
+  {
+    id: 7,
+    icon: '🧃',
+    name: 'Jugo Natural 350cc',
+    category: 'Bebidas',
+    price: 2000,
+    prepTime: 2,
+    recipe: [{ supplyId: 10, name: 'Jugo Natural 350cc', qty: 1 }]
+  }
+];
+
+let cart = [];
+let selectedProductForModal = null;
+let modalIngredientsState = [];
+let recipeBuilderItems = [];
+let editingProductId = null; // Controla si el Admin está editando un producto existente
+
+// Pedidos precargados (completados y activos de distintos tipos)
+let orders = [
+  {
+    id: 1,
+    number: '#001',
+    customer: 'Fernanda Muñoz',
+    timestamp: '07-12-2026 11:40',
+    status: 'Lista para entrega',
+    maxPrepTime: 8,
+    total: 7000,
+    items: [
+      { name: 'Hamburguesa Queso Tocino', price: 5500, prepTime: 8, modText: 'Sin Tocino Ahumado', recipeUsed: [] },
+      { name: 'Bebida Lata 350cc', price: 1500, prepTime: 1, modText: 'Estándar', recipeUsed: [] }
+    ]
+  },
+  {
+    id: 2,
+    number: '#002',
+    customer: 'Diego Valdés',
+    timestamp: '07-12-2026 11:55',
+    status: 'Lista para entrega',
+    maxPrepTime: 7,
+    total: 7900,
+    items: [
+      { name: 'Hamburguesa Italiana', price: 5900, prepTime: 7, modText: 'Extra Palta Molida (x2 +$700)', recipeUsed: [] },
+      { name: 'Jugo Natural 350cc', price: 2000, prepTime: 2, modText: 'Estándar', recipeUsed: [] }
+    ]
+  },
+  {
+    id: 3,
+    number: '#003',
+    customer: 'Camila Torres',
+    timestamp: '07-12-2026 12:08',
+    status: 'Nueva orden',
+    maxPrepTime: 9,
+    total: 5900,
+    items: [
+      { name: 'Hamburguesa BBQ Crispy', price: 5900, prepTime: 9, modText: 'Sin Cebolla Caramelizada, Nota: bien cocida', recipeUsed: [] }
+    ]
+  },
+  {
+    id: 4,
+    number: '#004',
+    customer: 'Andrés Silva',
+    timestamp: '07-12-2026 12:12',
+    status: 'Nueva orden',
+    maxPrepTime: 1,
+    total: 1200,
+    items: [
+      { name: 'Agua Mineral 500cc', price: 1200, prepTime: 1, modText: 'Estándar', recipeUsed: [] }
+    ]
+  }
+];
+
+let stockAlerts = [
+  {
+    id: 1,
+    supplyName: 'Palta Molida',
+    available: 5,
+    date: '07-12-2026 11:58',
+    attended: false
+  },
+  {
+    id: 2,
+    supplyName: 'Tocino Ahumado',
+    available: 7,
+    date: '07-12-2026 12:05',
+    attended: false
+  }
+];
+
+let users = [
+  { id: 1, name: 'Viviana Núñez', role: 'Cajero', active: true },
+  { id: 2, name: 'Johana Larrondo', role: 'Operario', active: true },
+  { id: 3, name: 'Génesis Sepúlveda', role: 'Administrador', active: true },
+  { id: 4, name: 'Nelson Bonomi', role: 'Administrador de sistema', active: true }
+];
+
+// ================= UTILIDADES =================
+function formatCLP(amount) {
+  return '$' + Math.round(amount).toLocaleString('es-CL');
+}
+
+function showToast(msg) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 2800);
+}
+
+// ================= NAVEGACIÓN POR ROLES =================
+const roleConfig = {
+  cajero: {
+    label: 'Cajero',
+    tabs: [{ id: 'view-cajero', title: 'Punto de Venta (POS)' }]
+  },
+  operario: {
+    label: 'Operario',
+    tabs: [
+      { id: 'view-operario-comandas', title: 'Comandas Cocina' },
+      { id: 'view-operario-recetario', title: 'Recetario y Menú' },
+      { id: 'view-inventario', title: 'Control de Inventario' }
+    ]
+  },
+  administrador: {
+    label: 'Administrador',
+    tabs: [
+      { id: 'view-admin-menu', title: 'Menú y Recetas' },
+      { id: 'view-inventario', title: 'Inventario y Stock' },
+      { id: 'view-admin-reportes', title: 'Alertas y Reportes' }
+    ]
+  },
+  sysadmin: {
+    label: 'Administrador de Sistema',
+    tabs: [{ id: 'view-sysadmin', title: 'Usuarios y Respaldo de Órdenes' }]
+  }
+};
+
+function loginAs(role) {
+  currentRole = role;
+  document.getElementById('login-screen').classList.add('app-hidden');
+  document.getElementById('app-shell').classList.remove('app-hidden');
+  document.getElementById('quick-role-select').value = role;
+  document.getElementById('active-role-badge').textContent = 'Rol: ' + roleConfig[role].label;
+
+  const tabsNav = document.getElementById('role-tabs');
+  tabsNav.innerHTML = '';
+
+  roleConfig[role].tabs.forEach((tab, idx) => {
+    const btn = document.createElement('button');
+    btn.className = 'tab-btn' + (idx === 0 ? ' active' : '');
+    btn.textContent = tab.title;
+    btn.onclick = () => switchTab(tab.id, btn);
+    tabsNav.appendChild(btn);
+  });
+
+  switchTab(roleConfig[role].tabs[0].id);
+  refreshAllViews();
+}
+
+function logout() {
+  document.getElementById('app-shell').classList.add('app-hidden');
+  document.getElementById('login-screen').classList.remove('app-hidden');
+}
+
+function switchTab(sectionId, clickedBtn = null) {
+  document.querySelectorAll('.view-section').forEach(sec => sec.classList.remove('active'));
+  document.getElementById(sectionId).classList.add('active');
+
+  if (clickedBtn) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    clickedBtn.classList.add('active');
+  }
+}
+
+function refreshAllViews() {
+  renderPOSMenu();
+  renderCashierActiveOrders();
+  renderCart();
+  renderKitchenOrders();
+  renderOperarioRecipes();
+  renderInventoryViews();
+  renderAdminMenu();
+  renderReportsAndAlerts();
+  renderSysAdmin();
+}
+
+// ================= MÓDULO CAJERO (POS + PERSONALIZADOR CON PRECIOS EXTRA) =================
+function filterMenu(category, btn) {
+  currentMenuFilter = category;
+  document.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  renderPOSMenu();
+}
+
+function renderPOSMenu() {
+  const grid = document.getElementById('pos-menu-grid');
+  grid.innerHTML = '';
+
+  const filtered = currentMenuFilter === 'todos'
+    ? menuProducts
+    : menuProducts.filter(p => p.category === currentMenuFilter);
+
+  filtered.forEach(prod => {
+    const card = document.createElement('div');
+    card.className = 'product-card';
+    card.onclick = () => openCustomizerModal(prod);
+    card.innerHTML = `
+      <div>
+        <div class="prod-top-row">
+          <span class="prod-icon">${prod.icon || '🍔'}</span>
+          <span class="prod-cat">${prod.category}</span>
+        </div>
+        <h3>${prod.name}</h3>
+      </div>
+      <div class="prod-meta">
+        <span class="prod-price">${formatCLP(prod.price)}</span>
+        <span class="prod-time">⏱ ${prod.prepTime} min</span>
+      </div>
+    `;
+    grid.appendChild(card);
+  });
+}
+
+function toggleCompletedView(section) {
+  const completedCount = orders.filter(o => o.status === 'Lista para entrega').length;
+  if (section === 'cashier') {
+    const current = getIsCompactMode('cashier', completedCount);
+    cashierCompletedCompact = !current;
+    renderCashierActiveOrders();
+  } else {
+    const current = getIsCompactMode('kitchen', completedCount);
+    kitchenCompletedCompact = !current;
+    renderKitchenOrders();
+  }
+}
+
+function getIsCompactMode(section, count) {
+  const manualSetting = section === 'cashier' ? cashierCompletedCompact : kitchenCompletedCompact;
+  if (manualSetting !== null) return manualSetting;
+  return count >= 4;
+}
+
+function renderCashierActiveOrders() {
+  const activeContainer = document.getElementById('cashier-active-orders');
+  const completedContainer = document.getElementById('cashier-completed-orders');
+  const countSpan = document.getElementById('cashier-completed-count');
+  const toggleBtn = document.getElementById('btn-toggle-cashier-view');
+
+  activeContainer.innerHTML = '';
+  completedContainer.innerHTML = '';
+
+  const reversed = [...orders].reverse();
+  const activeOrders = reversed.filter(o => o.status !== 'Lista para entrega');
+  const completedOrders = reversed.filter(o => o.status === 'Lista para entrega');
+
+  countSpan.textContent = completedOrders.length;
+
+  if (activeOrders.length === 0) {
+    activeContainer.innerHTML = '<p class="subtitle">No hay pedidos pendientes en cocina.</p>';
+  } else {
+    activeOrders.forEach(ord => {
+      const itemsSummary = ord.items.map(i => i.name).join(', ');
+      activeContainer.innerHTML += `
+        <div class="mini-order-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+            <strong>${ord.number} – ${ord.customer}</strong>
+            <span class="status-badge status-new">${ord.status}</span>
+          </div>
+          <small class="subtitle">${itemsSummary}</small>
+        </div>
+      `;
+    });
+  }
+
+  const isCompact = getIsCompactMode('cashier', completedOrders.length);
+  toggleBtn.textContent = isCompact ? 'Ver como Tarjetas' : 'Vista Lista Compacta';
+  completedContainer.className = isCompact ? 'stacked-list-mode' : 'active-orders-strip';
+
+  if (completedOrders.length === 0) {
+    completedContainer.innerHTML = '<p class="subtitle">Aún no hay pedidos listos para entrega.</p>';
+  } else {
+    completedOrders.forEach(ord => {
+      const detailedItems = ord.items
+        .map(i => `${i.name}${i.modText && i.modText !== 'Estándar' ? ` (${i.modText})` : ''}`)
+        .join(' • ');
+
+      if (isCompact) {
+        completedContainer.innerHTML += `
+          <div class="stacked-order-row">
+            <div class="stacked-order-main">
+              <strong>${ord.number} – ${ord.customer}</strong>
+              <span class="stacked-order-items">${detailedItems}</span>
+            </div>
+            <div class="stacked-order-meta">
+              <small class="subtitle">${ord.timestamp.slice(11)}</small>
+              <span class="status-badge status-ready">${ord.status}</span>
+            </div>
+          </div>
+        `;
+      } else {
+        completedContainer.innerHTML += `
+          <div class="mini-order-card ready">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+              <strong>${ord.number} – ${ord.customer}</strong>
+              <span class="status-badge status-ready">${ord.status}</span>
+            </div>
+            <small class="subtitle">${detailedItems}</small>
+          </div>
+        `;
+      }
+    });
+  }
+}
+
+function openCustomizerModal(product) {
+  selectedProductForModal = product;
+  document.getElementById('modal-prod-title').textContent = `${product.icon || ''} ${product.name}`;
+  document.getElementById('modal-custom-note').value = '';
+
+  modalIngredientsState = product.recipe.map(ing => {
+    const supply = supplies.find(s => s.id === ing.supplyId);
+    return {
+      supplyId: ing.supplyId,
+      name: ing.name,
+      baseQty: ing.qty,
+      currentQty: ing.qty,
+      extraPrice: supply ? (supply.extraPrice || 500) : 500
+    };
+  });
+
+  renderModalIngredients();
+  document.getElementById('customizer-modal').classList.remove('hidden');
+}
+
+function calculateModalItemTotal() {
+  if (!selectedProductForModal) return 0;
+  let extraCost = 0;
+
+  // Solo cobra cuando se agregan ingredientes sobre la cantidad base; nunca descuenta si se quitan
+  modalIngredientsState.forEach(ing => {
+    if (ing.currentQty > ing.baseQty) {
+      extraCost += (ing.currentQty - ing.baseQty) * ing.extraPrice;
+    }
+  });
+
+  return selectedProductForModal.price + extraCost;
+}
+
+function renderModalIngredients() {
+  const container = document.getElementById('modal-ingredients-list');
+  container.innerHTML = '';
+
+  modalIngredientsState.forEach((ing, idx) => {
+    const extraUnits = Math.max(0, ing.currentQty - ing.baseQty);
+    const extraChargeText = extraUnits > 0
+      ? `<span style="color:#16a34a; font-weight:700; margin-left:6px;">+${formatCLP(extraUnits * ing.extraPrice)}</span>`
+      : '';
+
+    const row = document.createElement('div');
+    row.className = 'ing-row';
+    row.innerHTML = `
+      <div>
+        <strong>${ing.name}</strong> <small class="subtitle">(Base: ${ing.baseQty} | Extra: +${formatCLP(ing.extraPrice)} c/u)</small>
+        ${extraChargeText}
+      </div>
+      <div class="qty-stepper">
+        <button type="button" class="step-btn" onclick="changeIngQty(${idx}, -1)">-</button>
+        <span><strong>${ing.currentQty}</strong></span>
+        <button type="button" class="step-btn" onclick="changeIngQty(${idx}, 1)">+</button>
+      </div>
+    `;
+    container.appendChild(row);
+  });
+
+  const livePriceEl = document.getElementById('modal-live-price');
+  if (livePriceEl) {
+    livePriceEl.textContent = formatCLP(calculateModalItemTotal());
+  }
+}
+
+function changeIngQty(index, delta) {
+  const next = modalIngredientsState[index].currentQty + delta;
+  if (next >= 0 && next <= 5) {
+    modalIngredientsState[index].currentQty = next;
+    renderModalIngredients();
+  }
+}
+
+function closeModal() {
+  document.getElementById('customizer-modal').classList.add('hidden');
+}
+
+function confirmAddToCart() {
+  const mods = [];
+  let extraChargeTotal = 0;
+
+  modalIngredientsState.forEach(ing => {
+    if (ing.currentQty === 0) {
+      mods.push(`Sin ${ing.name}`);
+    } else if (ing.currentQty > ing.baseQty) {
+      const addedUnits = ing.currentQty - ing.baseQty;
+      const charge = addedUnits * ing.extraPrice;
+      extraChargeTotal += charge;
+      mods.push(`Extra ${ing.name} (x${ing.currentQty} +${formatCLP(charge)})`);
+    } else if (ing.currentQty < ing.baseQty) {
+      mods.push(`Menos ${ing.name} (x${ing.currentQty})`);
+    }
+  });
+
+  const note = document.getElementById('modal-custom-note').value.trim();
+  if (note) mods.push(`Nota: ${note}`);
+
+  const finalItemPrice = selectedProductForModal.price + extraChargeTotal;
+
+  cart.push({
+    name: selectedProductForModal.name,
+    basePrice: selectedProductForModal.price,
+    price: finalItemPrice,
+    prepTime: selectedProductForModal.prepTime,
+    modText: mods.length > 0 ? mods.join(', ') : 'Estándar',
+    recipeUsed: modalIngredientsState.map(i => ({ supplyId: i.supplyId, qty: i.currentQty }))
+  });
+
+  closeModal();
+  renderCart();
+  showToast(`Producto agregado (${formatCLP(finalItemPrice)})`);
+}
+
+function renderCart() {
+  document.getElementById('next-order-number').textContent = '#' + String(orderCounter).padStart(3, '0');
+  const list = document.getElementById('cart-items-list');
+
+  if (cart.length === 0) {
+    list.innerHTML = '<p class="empty-msg">Selecciona productos del menú para armar el pedido.</p>';
+  } else {
+    list.innerHTML = '';
+    cart.forEach((item, idx) => {
+      const div = document.createElement('div');
+      div.className = 'cart-item';
+      div.innerHTML = `
+        <div>
+          <strong>${item.name}</strong>
+          <span class="cart-item-mod">${item.modText}</span>
+        </div>
+        <div>
+          <span><strong>${formatCLP(item.price)}</strong></span>
+          <button class="remove-item-btn" onclick="removeCartItem(${idx})">✕</button>
+        </div>
+      `;
+      list.appendChild(div);
+    });
+  }
+
+  const subtotal = cart.reduce((acc, item) => acc + item.price, 0);
+  const discountPct = Number(document.getElementById('discount-select').value);
+  const discountAmount = Math.round(subtotal * (discountPct / 100));
+  const total = subtotal - discountAmount;
+
+  document.getElementById('cart-subtotal').textContent = formatCLP(subtotal);
+  document.getElementById('cart-discount').textContent = '-' + formatCLP(discountAmount);
+  document.getElementById('cart-total').textContent = formatCLP(total);
+}
+
+function removeCartItem(index) {
+  cart.splice(index, 1);
+  renderCart();
+}
+
+function clearCart() {
+  cart = [];
+  document.getElementById('customer-name').value = '';
+  document.getElementById('discount-select').value = '0';
+  renderCart();
+}
+
+function confirmOrder() {
+  const customer = document.getElementById('customer-name').value.trim();
+  if (!customer) {
+    showToast('Ingresa el nombre del cliente antes de confirmar');
+    return;
+  }
+  if (cart.length === 0) {
+    showToast('Agrega al menos un producto a la orden');
+    return;
+  }
+
+  const subtotal = cart.reduce((acc, item) => acc + item.price, 0);
+  const discountPct = Number(document.getElementById('discount-select').value);
+  const total = subtotal - Math.round(subtotal * (discountPct / 100));
+  const maxPrepTime = Math.max(...cart.map(i => i.prepTime));
+
+  // Descuento automático de insumos por receta real utilizada en la venta (RF06)
+  cart.forEach(item => {
+    item.recipeUsed.forEach(r => {
+      const supply = supplies.find(s => s.id === r.supplyId);
+      if (supply) {
+        supply.stock = Math.max(0, supply.stock - r.qty);
+      }
+    });
+  });
+
+  const now = new Date();
+  const formattedDate = now.toLocaleDateString('es-CL') + ' ' + now.toTimeString().slice(0, 5);
+
+  orders.push({
+    id: orderCounter,
+    number: '#' + String(orderCounter).padStart(3, '0'),
+    customer,
+    timestamp: formattedDate,
+    status: 'Nueva orden',
+    maxPrepTime,
+    total,
+    items: [...cart]
+  });
+
+  orderCounter++;
+  clearCart();
+  refreshAllViews();
+  showToast('Orden confirmada, inventario descontado y enviada a cocina');
+}
+
+// ================= MÓDULO OPERARIO: COCINA Y RECETARIO =================
+function renderKitchenOrders() {
+  const activeGrid = document.getElementById('kitchen-orders-grid');
+  const completedGrid = document.getElementById('kitchen-completed-orders');
+  const countSpan = document.getElementById('kitchen-completed-count');
+  const toggleBtn = document.getElementById('btn-toggle-kitchen-view');
+
+  activeGrid.innerHTML = '';
+  completedGrid.innerHTML = '';
+
+  const activeOrders = orders
+    .filter(o => o.status !== 'Lista para entrega')
+    .sort((a, b) => a.maxPrepTime - b.maxPrepTime);
+
+  const completedOrders = orders
+    .filter(o => o.status === 'Lista para entrega')
+    .reverse();
+
+  countSpan.textContent = completedOrders.length;
+
+  if (activeOrders.length === 0) {
+    activeGrid.innerHTML = '<p class="subtitle">Todas las comandas están al día. No hay pedidos pendientes.</p>';
+  } else {
+    activeOrders.forEach(ord => {
+      const card = document.createElement('div');
+      card.className = 'order-ticket';
+
+      const itemsHtml = ord.items
+        .map(i => `<li><strong>${i.name}</strong> <br><small class="red-text">${i.modText}</small></li>`)
+        .join('');
+
+      card.innerHTML = `
+        <div class="ticket-top">
+          <strong>Orden ${ord.number} – ${ord.customer}</strong>
+          <span class="status-badge status-new">${ord.status}</span>
+        </div>
+        <small>⏱ Tiempo est.: <strong>${ord.maxPrepTime} min</strong> | ${ord.timestamp}</small>
+        <ul class="ticket-items">${itemsHtml}</ul>
+        <button class="btn-primary full-width" onclick="markOrderReady(${ord.id})">Marcar Lista para Entrega</button>
+      `;
+      activeGrid.appendChild(card);
+    });
+  }
+
+  const isCompact = getIsCompactMode('kitchen', completedOrders.length);
+  toggleBtn.textContent = isCompact ? 'Ver como Tarjetas' : 'Vista Lista Compacta';
+  completedGrid.className = isCompact ? 'stacked-list-mode' : 'orders-grid';
+
+  if (completedOrders.length === 0) {
+    completedGrid.innerHTML = '<p class="subtitle">No hay comandas completadas aún.</p>';
+  } else {
+    completedOrders.forEach(ord => {
+      const detailedItems = ord.items
+        .map(i => `<strong>${i.name}</strong> (${i.modText})`)
+        .join(' | ');
+
+      if (isCompact) {
+        completedGrid.innerHTML += `
+          <div class="stacked-order-row">
+            <div class="stacked-order-main">
+              <div><strong>Orden ${ord.number} – ${ord.customer}</strong> <small class="subtitle">(${ord.timestamp})</small></div>
+              <div class="stacked-order-items">${detailedItems}</div>
+            </div>
+            <div class="stacked-order-meta">
+              <span class="status-badge status-ready">Entregada / Lista</span>
+            </div>
+          </div>
+        `;
+      } else {
+        const itemsHtml = ord.items
+          .map(i => `<li><strong>${i.name}</strong> <br><small class="red-text">${i.modText}</small></li>`)
+          .join('');
+
+        completedGrid.innerHTML += `
+          <div class="order-ticket ready">
+            <div class="ticket-top">
+              <strong>Orden ${ord.number} – ${ord.customer}</strong>
+              <span class="status-badge status-ready">${ord.status}</span>
+            </div>
+            <small>⏱ Tiempo est.: <strong>${ord.maxPrepTime} min</strong> | ${ord.timestamp}</small>
+            <ul class="ticket-items">${itemsHtml}</ul>
+            <button class="btn-secondary full-width" disabled>Entregada / Lista</button>
+          </div>
+        `;
+      }
+    });
+  }
+}
+
+function markOrderReady(orderId) {
+  const ord = orders.find(o => o.id === orderId);
+  if (ord) {
+    ord.status = 'Lista para entrega';
+    refreshAllViews();
+    showToast(`Orden ${ord.number} marcada como Lista para entrega`);
+  }
+}
+
+function renderOperarioRecipes() {
+  const grid = document.getElementById('operario-recipes-grid');
+  grid.innerHTML = '';
+
+  menuProducts.forEach(prod => {
+    const ingList = prod.recipe.map(r => `<li>${r.name}: <strong>${r.qty}</strong></li>`).join('');
+    const card = document.createElement('div');
+    card.className = 'recipe-card';
+    card.innerHTML = `
+      <span class="prod-cat">${prod.category}</span>
+      <h3>${prod.icon || '🍔'} ${prod.name}</h3>
+      <small>Tiempo estándar de preparación: <strong>${prod.prepTime} min</strong></small>
+      <ul class="recipe-ingredients">${ingList}</ul>
+    `;
+    grid.appendChild(card);
+  });
+}
+
+// ================= MÓDULO INVENTARIO (OPERARIO Y ADMIN) =================
+function renderInventoryViews() {
+  const selectSupply = document.getElementById('supply-select');
+  const alertSelect = document.getElementById('alert-supply-select');
+  const countTbody = document.getElementById('physical-count-tbody');
+  const statusTbody = document.getElementById('inventory-status-tbody');
+
+  const previousSelected = selectSupply.value;
+
+  selectSupply.innerHTML = '';
+  alertSelect.innerHTML = '';
+  countTbody.innerHTML = '';
+  statusTbody.innerHTML = '';
+
+  document.getElementById('supply-date').valueAsDate = new Date();
+
+  supplies.forEach(sup => {
+    const isLow = sup.stock <= sup.min;
+    const physicalEquiv = (sup.stock / sup.portionsPerUnit).toFixed(1);
+
+    selectSupply.innerHTML += `<option value="${sup.id}">${sup.name} — Ingreso por: ${sup.purchaseUnit}</option>`;
+    alertSelect.innerHTML += `<option value="${sup.id}">${sup.name} (Stock: ${sup.stock} ${sup.unit})</option>`;
+
+    countTbody.innerHTML += `
+      <tr>
+        <td>${sup.name}</td>
+        <td>${sup.stock} ${sup.unit}</td>
+        <td>
+          <input 
+            type="number" 
+            id="phys-input-${sup.id}" 
+            min="0" 
+            value="${sup.stock}" 
+            oninput="updatePhysicalDiff(${sup.id}, this.value)" 
+            style="width:80px" 
+          />
+        </td>
+        <td id="diff-${sup.id}">0</td>
+      </tr>
+    `;
+
+    statusTbody.innerHTML += `
+      <tr class="${isLow ? 'row-low-stock' : ''}">
+        <td><strong>${sup.name}</strong></td>
+        <td>1 ${sup.purchaseUnit} = ${sup.portionsPerUnit} ${sup.unit}</td>
+        <td><strong>${sup.stock} ${sup.unit}</strong></td>
+        <td>~ ${physicalEquiv} (${sup.purchaseUnit})</td>
+        <td>${sup.min} ${sup.unit}</td>
+        <td><span class="${isLow ? 'badge-low' : 'badge-ok'}">${isLow ? '⚠️ Bajo Stock' : 'Óptimo'}</span></td>
+      </tr>
+    `;
+  });
+
+  if (previousSelected) {
+    selectSupply.value = previousSelected;
+  }
+  updateStockIntakePreview();
+}
+
+function updateStockIntakePreview() {
+  const selectEl = document.getElementById('supply-select');
+  const qtyInput = document.getElementById('supply-qty');
+  const labelEl = document.getElementById('supply-qty-label');
+  const previewEl = document.getElementById('supply-conversion-preview');
+
+  if (!selectEl.value) return;
+
+  const sup = supplies.find(s => s.id === Number(selectEl.value));
+  const qty = Number(qtyInput.value) || 0;
+
+  if (sup) {
+    labelEl.textContent = `Cantidad recibida (${sup.purchaseUnit})`;
+    const totalAdded = qty * sup.portionsPerUnit;
+
+    if (qty > 0) {
+      previewEl.innerHTML = `
+        Rendimiento: 1 ${sup.purchaseUnit} = <strong>${sup.portionsPerUnit} ${sup.unit}</strong>.<br>
+        Se sumarán <strong>+${totalAdded} ${sup.unit}</strong> al inventario de cocina.
+      `;
+    } else {
+      previewEl.innerHTML = `
+        Rendimiento configurado: 1 ${sup.purchaseUnit} rinde <strong>${sup.portionsPerUnit} ${sup.unit}</strong>.
+      `;
+    }
+  }
+}
+
+function updatePhysicalDiff(supplyId, physicalVal) {
+  const sup = supplies.find(s => s.id === supplyId);
+  if (sup) {
+    const parsedVal = physicalVal === '' ? sup.stock : Number(physicalVal);
+    const diff = parsedVal - sup.stock;
+    const cell = document.getElementById(`diff-${supplyId}`);
+    cell.textContent = diff > 0 ? `+${diff}` : diff;
+    cell.style.color = diff < 0 ? '#dc2626' : (diff > 0 ? '#16a34a' : '#1f2937');
+    cell.style.fontWeight = diff !== 0 ? '700' : '400';
+  }
+}
+
+function applyPhysicalCount() {
+  let adjustedCount = 0;
+  let newAlertsCount = 0;
+  const now = new Date();
+  const formattedDate = now.toLocaleDateString('es-CL') + ' ' + now.toTimeString().slice(0, 5);
+
+  supplies.forEach(sup => {
+    const inputEl = document.getElementById(`phys-input-${sup.id}`);
+    if (inputEl && inputEl.value !== '') {
+      const physicalQty = Math.max(0, Number(inputEl.value));
+      if (physicalQty !== sup.stock) {
+        sup.stock = physicalQty;
+        adjustedCount++;
+
+        if (sup.stock <= sup.min) {
+          stockAlerts.unshift({
+            id: Date.now() + sup.id,
+            supplyName: `${sup.name} (Detectado en Conteo Físico)`,
+            available: sup.stock,
+            date: formattedDate,
+            attended: false
+          });
+          newAlertsCount++;
+        }
+      }
+    }
+  });
+
+  if (adjustedCount === 0) {
+    showToast('No hay diferencias entre el stock físico y el del sistema');
+    return;
+  }
+
+  refreshAllViews();
+
+  if (newAlertsCount > 0) {
+    showToast(`Stock cuadrado (${adjustedCount} ajustados) y ${newAlertsCount} alerta(s) enviada(s) a Administración`);
+  } else {
+    showToast(`Stock cuadrado correctamente: ${adjustedCount} insumo(s) actualizado(s)`);
+  }
+}
+
+function handleAddStock(e) {
+  e.preventDefault();
+  const id = Number(document.getElementById('supply-select').value);
+  const purchaseQty = Number(document.getElementById('supply-qty').value);
+  const sup = supplies.find(s => s.id === id);
+
+  if (sup && purchaseQty > 0) {
+    const addedPortions = purchaseQty * sup.portionsPerUnit;
+    sup.stock += addedPortions;
+    document.getElementById('supply-qty').value = '';
+    refreshAllViews();
+    showToast(`Ingresado: ${purchaseQty} ${sup.purchaseUnit} (+${addedPortions} ${sup.unit} de ${sup.name})`);
+  }
+}
+
+function processManualAlert() {
+  const flag = document.getElementById('alert-trigger-flag').value;
+  if (flag === 'NO') {
+    showToast('Opción en NO: no se generó alerta');
+    return;
+  }
+
+  const supId = Number(document.getElementById('alert-supply-select').value);
+  const sup = supplies.find(s => s.id === supId);
+  if (sup) {
+    const now = new Date();
+    stockAlerts.unshift({
+      id: Date.now(),
+      supplyName: sup.name,
+      available: sup.stock,
+      date: now.toLocaleDateString('es-CL') + ' ' + now.toTimeString().slice(0, 5),
+      attended: false
+    });
+    document.getElementById('alert-trigger-flag').value = 'NO';
+    refreshAllViews();
+    showToast(`Alerta de bajo stock enviada para ${sup.name}`);
+  }
+}
+
+// ================= MÓDULO ADMINISTRADOR (CREAR Y MODIFICAR PRODUCTOS / RECETAS RF12) =================
+function renderAdminMenu() {
+  const tbody = document.getElementById('admin-menu-tbody');
+  tbody.innerHTML = '';
+
+  menuProducts.forEach(p => {
+    const recText = p.recipe.map(r => `${r.name} (${r.qty})`).join(', ');
+    tbody.innerHTML += `
+      <tr class="${editingProductId === p.id ? 'row-low-stock' : ''}">
+        <td><strong>${p.icon || '🍔'} ${p.name}</strong></td>
+        <td>${p.category}</td>
+        <td>${formatCLP(p.price)}</td>
+        <td>${p.prepTime} min</td>
+        <td>${recText}</td>
+        <td>
+          <button type="button" class="btn-secondary btn-sm" onclick="editMenuProduct(${p.id})">
+            ✏️ Editar
+          </button>
+        </td>
+      </tr>
+    `;
+  });
+
+  // Poblar selector de insumos del constructor de recetas mostrando también el valor extra
+  const builderSelect = document.getElementById('recipe-supply-select');
+  builderSelect.innerHTML = '';
+  supplies.forEach(sup => {
+    builderSelect.innerHTML += `<option value="${sup.id}">${sup.name} (${sup.unit} | Extra: +${formatCLP(sup.extraPrice)})</option>`;
+  });
+
+  renderRecipeBuilderList();
+}
+
+function editMenuProduct(productId) {
+  const prod = menuProducts.find(p => p.id === productId);
+  if (!prod) return;
+
+  editingProductId = prod.id;
+
+  document.getElementById('admin-form-title').textContent = `Editando Producto: ${prod.name}`;
+  document.getElementById('prod-icon').value = prod.icon || '🍔';
+  document.getElementById('prod-name').value = prod.name;
+  document.getElementById('prod-category').value = prod.category;
+  document.getElementById('prod-price').value = prod.price;
+  document.getElementById('prod-time').value = prod.prepTime;
+
+  // Cargar receta actual en el constructor
+  recipeBuilderItems = prod.recipe.map(r => ({
+    supplyId: r.supplyId,
+    name: r.name,
+    qty: r.qty
+  }));
+
+  document.getElementById('btn-save-product').textContent = 'Actualizar Producto y Receta';
+  document.getElementById('btn-cancel-edit').classList.remove('app-hidden');
+
+  renderAdminMenu();
+  showToast(`Editando "${prod.name}". Modifica sus datos o receta y guarda.`);
+}
+
+function cancelEditProduct() {
+  editingProductId = null;
+  recipeBuilderItems = [];
+
+  const form = document.getElementById('product-form');
+  if (form) form.reset();
+
+  document.getElementById('admin-form-title').textContent = 'Crear Producto y Receta con Insumos (RF12)';
+  document.getElementById('btn-save-product').textContent = 'Guardar Producto en Menú';
+  document.getElementById('btn-cancel-edit').classList.add('app-hidden');
+
+  renderAdminMenu();
+}
+
+function addIngredientToBuilder() {
+  const supId = Number(document.getElementById('recipe-supply-select').value);
+  const qty = Number(document.getElementById('recipe-supply-qty').value);
+  const sup = supplies.find(s => s.id === supId);
+
+  if (!sup || qty <= 0) return;
+
+  const existing = recipeBuilderItems.find(item => item.supplyId === supId);
+  if (existing) {
+    existing.qty += qty;
+  } else {
+    recipeBuilderItems.push({
+      supplyId: sup.id,
+      name: sup.name,
+      qty
+    });
+  }
+
+  document.getElementById('recipe-supply-qty').value = 1;
+  renderRecipeBuilderList();
+}
+
+function removeIngredientFromBuilder(idx) {
+  recipeBuilderItems.splice(idx, 1);
+  renderRecipeBuilderList();
+}
+
+function renderRecipeBuilderList() {
+  const list = document.getElementById('recipe-builder-list');
+  if (recipeBuilderItems.length === 0) {
+    list.innerHTML = '<li class="subtitle">Aún no agregas insumos a esta receta.</li>';
+    return;
+  }
+
+  list.innerHTML = '';
+  recipeBuilderItems.forEach((item, idx) => {
+    list.innerHTML += `
+      <li>
+        <span><strong>${item.name}</strong> – Cantidad: ${item.qty}</span>
+        <button type="button" class="remove-item-btn" onclick="removeIngredientFromBuilder(${idx})">✕</button>
+      </li>
+    `;
+  });
+}
+
+function handleSaveProduct(e) {
+  e.preventDefault();
+  if (recipeBuilderItems.length === 0) {
+    showToast('Debes agregar al menos un insumo del inventario a la receta');
+    return;
+  }
+
+  const icon = document.getElementById('prod-icon').value;
+  const name = document.getElementById('prod-name').value.trim();
+  const category = document.getElementById('prod-category').value;
+  const price = Number(document.getElementById('prod-price').value);
+  const prepTime = Number(document.getElementById('prod-time').value);
+
+  if (editingProductId !== null) {
+    // Actualizar producto existente en carta
+    const prod = menuProducts.find(p => p.id === editingProductId);
+    if (prod) {
+      prod.icon = icon;
+      prod.name = name;
+      prod.category = category;
+      prod.price = price;
+      prod.prepTime = prepTime;
+      prod.recipe = [...recipeBuilderItems];
+    }
+    cancelEditProduct();
+    refreshAllViews();
+    showToast(`Producto "${name}" actualizado correctamente`);
+  } else {
+    // Crear nuevo producto en carta
+    menuProducts.push({
+      id: Date.now(),
+      icon,
+      name,
+      category,
+      price,
+      prepTime,
+      recipe: [...recipeBuilderItems]
+    });
+
+    recipeBuilderItems = [];
+    e.target.reset();
+    refreshAllViews();
+    showToast('Producto y receta creados correctamente');
+  }
+}
+
+function renderReportsAndAlerts() {
+  const alertsDiv = document.getElementById('admin-alerts-list');
+  alertsDiv.innerHTML = '';
+  if (stockAlerts.length === 0) {
+    alertsDiv.innerHTML = '<p class="subtitle">No hay alertas registradas.</p>';
+  } else {
+    stockAlerts.forEach(al => {
+      alertsDiv.innerHTML += `
+        <div class="alert-item">
+          <div>
+            <strong>⚠️ Alerta de Stock: ${al.supplyName}</strong>
+            <p class="subtitle">Saldo reportado: ${al.available} unidades | Fecha: ${al.date}</p>
+          </div>
+          ${
+            !al.attended
+              ? `<button class="btn-primary" onclick="attendAlert(${al.id})">Marcar Atendida</button>`
+              : `<span class="badge-ok">Atendida</span>`
+          }
+        </div>
+      `;
+    });
+  }
+
+  const salesMap = {};
+  const modsMap = {};
+
+  orders.forEach(ord => {
+    ord.items.forEach(item => {
+      if (!salesMap[item.name]) salesMap[item.name] = { qty: 0, total: 0 };
+      salesMap[item.name].qty += 1;
+      salesMap[item.name].total += item.price;
+
+      if (item.modText && item.modText !== 'Estándar') {
+        modsMap[item.modText] = (modsMap[item.modText] || 0) + 1;
+      }
+    });
+  });
+
+  const salesTbody = document.getElementById('report-sales-tbody');
+  salesTbody.innerHTML = '';
+  Object.entries(salesMap)
+    .sort((a, b) => b[1].qty - a[1].qty)
+    .forEach(([prodName, data]) => {
+      salesTbody.innerHTML += `
+        <tr>
+          <td><strong>${prodName}</strong></td>
+          <td>${data.qty}</td>
+          <td>${formatCLP(data.total)}</td>
+        </tr>
+      `;
+    });
+
+  const modsTbody = document.getElementById('report-mods-tbody');
+  modsTbody.innerHTML = '';
+  Object.entries(modsMap)
+    .sort((a, b) => b[1] - a[1])
+    .forEach(([mod, count]) => {
+      modsTbody.innerHTML += `
+        <tr>
+          <td>${mod}</td>
+          <td><strong>${count}</strong></td>
+        </tr>
+      `;
+    });
+}
+
+function attendAlert(alertId) {
+  const al = stockAlerts.find(a => a.id === alertId);
+  if (al) {
+    al.attended = true;
+    renderReportsAndAlerts();
+    showToast('Alerta marcada como atendida');
+  }
+}
+
+// ================= MÓDULO ADMIN SISTEMA =================
+function renderSysAdmin() {
+  const usersTbody = document.getElementById('users-tbody');
+  usersTbody.innerHTML = '';
+
+  users.forEach(u => {
+    usersTbody.innerHTML += `
+      <tr>
+        <td><strong>${u.name}</strong></td>
+        <td>${u.role}</td>
+        <td><span class="${u.active ? 'badge-ok' : 'badge-low'}">${u.active ? 'Activo' : 'Inactivo'}</span></td>
+        <td><button class="btn-secondary" onclick="toggleUser(${u.id})">Cambiar Estado</button></td>
+      </tr>
+    `;
+  });
+
+  const backupTbody = document.getElementById('backup-orders-tbody');
+  backupTbody.innerHTML = '';
+
+  orders.forEach(o => {
+    const detail = o.items.map(i => `${i.name} (${i.modText})`).join('; ');
+    backupTbody.innerHTML += `
+      <tr>
+        <td><strong>${o.number}</strong></td>
+        <td>${o.customer}</td>
+        <td>${o.timestamp}</td>
+        <td>${detail}</td>
+        <td><strong>${formatCLP(o.total)}</strong></td>
+      </tr>
+    `;
+  });
+}
+
+function handleCreateUser(e) {
+  e.preventDefault();
+  const name = document.getElementById('new-user-name').value.trim();
+  const role = document.getElementById('new-user-role').value;
+  users.push({ id: Date.now(), name, role, active: true });
+  e.target.reset();
+  renderSysAdmin();
+  showToast('Usuario creado correctamente');
+}
+
+function toggleUser(userId) {
+  const u = users.find(usr => usr.id === userId);
+  if (u) {
+    u.active = !u.active;
+    renderSysAdmin();
+  }
+}

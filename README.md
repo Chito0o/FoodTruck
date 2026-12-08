@@ -29,6 +29,28 @@ El sistema permite administrar el flujo completo de atención, cocina, inventari
 
 ## 📦 Registro de Subidas
 
+### Tercera Subida (Edición/Anulación de Órdenes y Edición de Usuarios)
+- **Fecha:** 2026-12-08
+- **Repositorio:** `https://github.com/Chito0o/FoodTruck.git`
+- **Ramas:** `develop`, `main`
+- **Commit:** `9996695` — `feat: add order edit/cancel in cashier and user editing in sysadmin`
+- **Archivos modificados:**
+  - `index.html`
+  - `styles.css`
+  - `app.js`
+- **Resumen:** Incorporación de edición y anulación de órdenes activas antes de su entrega en la vista de Cajero, y edición de usuarios existentes en la vista de Administrador de Sistema (3 archivos, 342 inserciones y 42 eliminaciones).
+
+### Segunda Subida (Login Híbrido)
+- **Fecha:** 2026-12-07
+- **Repositorio:** `https://github.com/Chito0o/FoodTruck.git`
+- **Ramas:** `develop`, `main`
+- **Commit:** `903657b` — `feat: add hybrid login with credential form and quick role access`
+- **Archivos modificados:**
+  - `index.html`
+  - `styles.css`
+  - `app.js`
+- **Resumen:** Implementación de inicio de sesión híbrido con formulario de credenciales y acceso rápido por rol (3 archivos, 125 inserciones y 8 eliminaciones).
+
 ### Primera Subida (v1.0 - Commit Inicial)
 - **Fecha:** 2026-12-07
 - **Repositorio:** `https://github.com/Chito0o/FoodTruck.git`

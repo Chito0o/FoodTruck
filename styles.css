@@ -417,7 +417,7 @@ body {
 /* Pedidos activos en vista Cajero */
 .active-orders-strip {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
   gap: 12px;
 }
 
@@ -427,11 +427,48 @@ body {
   border-radius: 8px;
   padding: 10px 12px;
   background: var(--white);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.mini-order-card.editing-order {
+  border-color: var(--warning);
+  border-left-color: var(--warning);
+  background: #fffbeb;
 }
 
 .mini-order-card.ready {
   border-left-color: var(--success);
   background: #f0fdf4;
+}
+
+.mini-order-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-color);
+}
+
+.btn-xs {
+  padding: 4px 9px;
+  font-size: 0.75rem;
+  border-radius: 6px;
+}
+
+.btn-danger-outline {
+  background: var(--white);
+  color: var(--red-primary);
+  border: 1px solid var(--red-primary);
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-danger-outline:hover {
+  background: var(--red-primary);
+  color: var(--white);
 }
 
 /* Carrito */
@@ -731,15 +768,27 @@ input:focus, select:focus {
   border-radius: 10px;
   font-weight: 700;
   font-size: 0.75rem;
+  white-space: nowrap;
 }
 
 .badge-low {
-  background: var(--red-primary);
+  background: var(--warning);
   color: var(--white);
   padding: 3px 8px;
   border-radius: 10px;
   font-weight: 700;
   font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.badge-out {
+  background: #991b1b;
+  color: var(--white);
+  padding: 3px 8px;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 0.75rem;
+  white-space: nowrap;
 }
 
 .alert-generator-box {

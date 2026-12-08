@@ -116,7 +116,7 @@
               <div class="card-header">
                 <div>
                   <h2>Pedidos Activos en Cocina</h2>
-                  <p class="subtitle">Órdenes actualmente en preparación</p>
+                  <p class="subtitle">Órdenes actualmente en preparación (puedes editar o anular antes de entrega)</p>
                 </div>
               </div>
               <div id="cashier-active-orders" class="active-orders-strip"></div>
@@ -137,7 +137,7 @@
           <!-- COLUMNA DERECHA: Carrito / Orden actual -->
           <div class="card cart-panel">
             <div class="card-header">
-              <h2>Orden Actual <span id="next-order-number" class="red-text">#005</span></h2>
+              <h2><span id="cart-panel-title">Orden Actual</span> <span id="next-order-number" class="red-text">#005</span></h2>
             </div>
 
             <div class="form-group">
@@ -175,8 +175,8 @@
             </div>
 
             <div class="cart-actions">
-              <button class="btn-secondary" onclick="clearCart()">Limpiar</button>
-              <button class="btn-primary" onclick="confirmOrder()">Confirmar Orden</button>
+              <button type="button" id="btn-cart-secondary" class="btn-secondary" onclick="handleCartSecondaryAction()">Limpiar</button>
+              <button type="button" id="btn-cart-primary" class="btn-primary" onclick="confirmOrder()">Confirmar Orden</button>
             </div>
           </div>
 
@@ -457,9 +457,9 @@
         <div class="two-col-grid">
           <div class="card">
             <div class="card-header">
-              <h2>Gestión de Usuarios y Roles (RF13)</h2>
+              <h2 id="sysadmin-user-form-title">Gestión de Usuarios y Roles (RF13)</h2>
             </div>
-            <form onsubmit="handleCreateUser(event)" class="mb-16">
+            <form id="user-form" onsubmit="handleSaveUser(event)" class="mb-16">
               <div class="form-row">
                 <div class="form-group">
                   <label>Nombre completo</label>
@@ -475,7 +475,12 @@
                   </select>
                 </div>
               </div>
-              <button type="submit" class="btn-primary">Crear Cuenta</button>
+              <div style="display:flex; gap:10px;">
+                <button type="button" id="btn-cancel-user-edit" class="btn-secondary app-hidden" onclick="cancelEditUser()">
+                  Cancelar Edición
+                </button>
+                <button type="submit" id="btn-save-user" class="btn-primary">Crear Cuenta</button>
+              </div>
             </form>
 
             <div class="table-responsive">
@@ -485,7 +490,7 @@
                     <th>Usuario</th>
                     <th>Rol</th>
                     <th>Estado</th>
-                    <th>Acción</th>
+                    <th>Acciones</th>
                   </tr>
                 </thead>
                 <tbody id="users-tbody"></tbody>

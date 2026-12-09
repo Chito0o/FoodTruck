@@ -20,6 +20,9 @@ let supplies = [
   { id: 11, name: 'Lechuga', unit: 'porciones', purchaseUnit: 'Cabeza de lechuga', portionsPerUnit: 10, stock: 30, min: 10, extraPrice: 300 }
 ];
 
+// Insumos excluidos como ingredientes anexos en hamburguesas (envases y bebidas)
+const EXCLUDED_BURGER_EXTRA_SUPPLY_IDS = [1, 8, 9, 10];
+
 let menuProducts = [
   {
     id: 1,
@@ -256,7 +259,41 @@ function showToast(msg) {
   const toast = document.getElementById('toast');
   toast.textContent = msg;
   toast.classList.add('show');
-  setTimeout(() => toast.classList.remove('show'), 2800);
+  setTimeout(() => toast.classList.remove('show'), 3200);
+}
+
+// Calcula el stock disponible real considerando lo que ya está reservado en el carrito actual
+function getAvailableStockForCart(supplyId) {
+  const supply = supplies.find(s => s.id === supplyId);
+  if (!supply) return 0;
+
+  let effectiveStock = supply.stock;
+
+  // Si estamos editando una orden existente, sumamos temporalmente su stock reservado original
+  if (editingOrderId !== null) {
+    const originalOrd = orders.find(o => o.id === editingOrderId);
+    if (originalOrd) {
+      originalOrd.items.forEach(item => {
+        if (Array.isArray(item.recipeUsed)) {
+          item.recipeUsed.forEach(r => {
+            if (r.supplyId === supplyId) effectiveStock += r.qty;
+          });
+        }
+      });
+    }
+  }
+
+  // Restamos lo que ya se agregó en los ítems actuales del carrito
+  let reservedInCart = 0;
+  cart.forEach(item => {
+    if (Array.isArray(item.recipeUsed)) {
+      item.recipeUsed.forEach(r => {
+        if (r.supplyId === supplyId) reservedInCart += r.qty;
+      });
+    }
+  });
+
+  return Math.max(0, effectiveStock - reservedInCart);
 }
 
 // ================= NAVEGACIÓN Y LOGIN HÍBRIDO =================
@@ -390,7 +427,7 @@ function refreshAllViews() {
   renderSysAdmin();
 }
 
-// ================= MÓDULO CAJERO (POS + EDICIÓN/ELIMINACIÓN DE ÓRDENES) =================
+// ================= MÓDULO CAJERO (POS + EXTRAS + VALIDACIÓN STOCK + EDICIÓN/ELIMINACIÓN) =================
 function filterMenu(category, btn) {
   currentMenuFilter = category;
   document.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
@@ -407,14 +444,18 @@ function renderPOSMenu() {
     : menuProducts.filter(p => p.category === currentMenuFilter);
 
   filtered.forEach(prod => {
+    // Verificar si falta algún insumo de la receta base considerando inventario + carrito actual
+    const missingBase = prod.recipe.filter(ing => getAvailableStockForCart(ing.supplyId) < ing.qty);
+    const isDepleted = missingBase.length > 0;
+
     const card = document.createElement('div');
-    card.className = 'product-card';
+    card.className = `product-card ${isDepleted ? 'out-of-stock-card' : ''}`;
     card.onclick = () => openCustomizerModal(prod);
     card.innerHTML = `
       <div>
         <div class="prod-top-row">
           <span class="prod-icon">${prod.icon || '🍔'}</span>
-          <span class="prod-cat">${prod.category}</span>
+          <span class="prod-cat">${isDepleted ? '🚫 SIN INSUMOS' : prod.category}</span>
         </div>
         <h3>${prod.name}</h3>
       </div>
@@ -592,20 +633,54 @@ function deleteExistingOrder(orderId) {
 }
 
 function openCustomizerModal(product) {
+  // Validar stock disponible antes de abrir el producto (considerando lo ya agregado en el carrito)
+  const missingIngredients = product.recipe.filter(ing => getAvailableStockForCart(ing.supplyId) < ing.qty);
+
+  if (missingIngredients.length > 0) {
+    const names = missingIngredients.map(m => m.name).join(', ');
+    const alertMsg = `⚠️ No se puede agregar "${product.name}": insumo agotado o insuficiente (${names}).`;
+    alert(alertMsg);
+    showToast(alertMsg);
+    return;
+  }
+
   selectedProductForModal = product;
   document.getElementById('modal-prod-title').textContent = `${product.icon || ''} ${product.name}`;
   document.getElementById('modal-custom-note').value = '';
 
-  modalIngredientsState = product.recipe.map(ing => {
+  // 1. Ingredientes propios de la receta base
+  const baseItems = product.recipe.map(ing => {
     const supply = supplies.find(s => s.id === ing.supplyId);
+    const available = getAvailableStockForCart(ing.supplyId);
     return {
       supplyId: ing.supplyId,
       name: ing.name,
       baseQty: ing.qty,
       currentQty: ing.qty,
-      extraPrice: supply ? (supply.extraPrice || 500) : 500
+      extraPrice: supply ? (supply.extraPrice || 500) : 500,
+      maxAvailable: available,
+      isExtraOption: false
     };
   });
+
+  // 2. Si es hamburguesa, agregar los demás insumos de comida del sistema como ingredientes anexos (baseQty: 0)
+  let annexedItems = [];
+  if (product.category === 'Hamburguesas') {
+    const baseIds = new Set(product.recipe.map(r => r.supplyId));
+    annexedItems = supplies
+      .filter(s => !baseIds.has(s.id) && !EXCLUDED_BURGER_EXTRA_SUPPLY_IDS.includes(s.id))
+      .map(s => ({
+        supplyId: s.id,
+        name: s.name,
+        baseQty: 0,
+        currentQty: 0,
+        extraPrice: s.extraPrice || 500,
+        maxAvailable: getAvailableStockForCart(s.id),
+        isExtraOption: true
+      }));
+  }
+
+  modalIngredientsState = [...baseItems, ...annexedItems];
 
   renderModalIngredients();
   document.getElementById('customizer-modal').classList.remove('hidden');
@@ -628,23 +703,53 @@ function renderModalIngredients() {
   const container = document.getElementById('modal-ingredients-list');
   container.innerHTML = '';
 
+  const baseGroup = modalIngredientsState.filter(i => !i.isExtraOption);
+  const extraGroup = modalIngredientsState.filter(i => i.isExtraOption);
+
+  if (baseGroup.length > 0) {
+    const header = document.createElement('div');
+    header.className = 'modal-section-label';
+    header.textContent = 'Ingredientes de la Receta Base';
+    container.appendChild(header);
+  }
+
   modalIngredientsState.forEach((ing, idx) => {
+    // Insertar separador visual antes del primer ingrediente anexo
+    if (ing.isExtraOption && idx === baseGroup.length && extraGroup.length > 0) {
+      const extraHeader = document.createElement('div');
+      extraHeader.className = 'modal-section-label';
+      extraHeader.textContent = '➕ Agregar Ingredientes Extra (Anexos a la receta)';
+      container.appendChild(extraHeader);
+    }
+
     const extraUnits = Math.max(0, ing.currentQty - ing.baseQty);
     const extraChargeText = extraUnits > 0
       ? `<span style="color:#16a34a; font-weight:700; margin-left:6px;">+${formatCLP(extraUnits * ing.extraPrice)}</span>`
       : '';
 
+    const isOutOfStock = ing.maxAvailable === 0;
+    const stockTag = isOutOfStock
+      ? `<span style="color:#dc2626; font-weight:700;"> • 🚫 Agotado (0 disp.)</span>`
+      : `<span class="subtitle"> • Disp: ${ing.maxAvailable}</span>`;
+
+    const subLabel = ing.isExtraOption
+      ? `(Extra: +${formatCLP(ing.extraPrice)} c/u${stockTag})`
+      : `(Base: ${ing.baseQty} | Extra: +${formatCLP(ing.extraPrice)} c/u${stockTag})`;
+
+    const canIncrease = ing.currentQty < ing.maxAvailable && ing.currentQty < 8;
+    const canDecrease = ing.currentQty > 0;
+
     const row = document.createElement('div');
-    row.className = 'ing-row';
+    row.className = `ing-row ${isOutOfStock ? 'ing-depleted' : ''}`;
     row.innerHTML = `
       <div>
-        <strong>${ing.name}</strong> <small class="subtitle">(Base: ${ing.baseQty} | Extra: +${formatCLP(ing.extraPrice)} c/u)</small>
+        <strong>${ing.name}</strong> <small class="subtitle">${subLabel}</small>
         ${extraChargeText}
       </div>
       <div class="qty-stepper">
-        <button type="button" class="step-btn" onclick="changeIngQty(${idx}, -1)">-</button>
+        <button type="button" class="step-btn" onclick="changeIngQty(${idx}, -1)" ${!canDecrease ? 'disabled' : ''}>-</button>
         <span><strong>${ing.currentQty}</strong></span>
-        <button type="button" class="step-btn" onclick="changeIngQty(${idx}, 1)">+</button>
+        <button type="button" class="step-btn" onclick="changeIngQty(${idx}, 1)" ${!canIncrease ? 'disabled' : ''}>+</button>
       </div>
     `;
     container.appendChild(row);
@@ -657,9 +762,16 @@ function renderModalIngredients() {
 }
 
 function changeIngQty(index, delta) {
-  const next = modalIngredientsState[index].currentQty + delta;
-  if (next >= 0 && next <= 5) {
-    modalIngredientsState[index].currentQty = next;
+  const ing = modalIngredientsState[index];
+  const next = ing.currentQty + delta;
+
+  if (delta > 0 && next > ing.maxAvailable) {
+    showToast(`⚠️ Stock insuficiente de ${ing.name}: solo quedan ${ing.maxAvailable} disponibles`);
+    return;
+  }
+
+  if (next >= 0 && next <= 8) {
+    ing.currentQty = next;
     renderModalIngredients();
   }
 }
@@ -669,18 +781,26 @@ function closeModal() {
 }
 
 function confirmAddToCart() {
+  // Doble verificación de stock antes de insertar al carrito
+  for (const ing of modalIngredientsState) {
+    if (ing.currentQty > ing.maxAvailable) {
+      showToast(`⚠️ No hay suficiente stock de ${ing.name} (disponible: ${ing.maxAvailable})`);
+      return;
+    }
+  }
+
   const mods = [];
   let extraChargeTotal = 0;
 
   modalIngredientsState.forEach(ing => {
-    if (ing.currentQty === 0) {
+    if (!ing.isExtraOption && ing.currentQty === 0) {
       mods.push(`Sin ${ing.name}`);
     } else if (ing.currentQty > ing.baseQty) {
       const addedUnits = ing.currentQty - ing.baseQty;
       const charge = addedUnits * ing.extraPrice;
       extraChargeTotal += charge;
       mods.push(`Extra ${ing.name} (x${ing.currentQty} +${formatCLP(charge)})`);
-    } else if (ing.currentQty < ing.baseQty) {
+    } else if (!ing.isExtraOption && ing.currentQty < ing.baseQty) {
       mods.push(`Menos ${ing.name} (x${ing.currentQty})`);
     }
   });
@@ -690,16 +810,22 @@ function confirmAddToCart() {
 
   const finalItemPrice = selectedProductForModal.price + extraChargeTotal;
 
+  // Guardar solo los ingredientes cuya cantidad final sea > 0 para descontar inventario
+  const usedSupplies = modalIngredientsState
+    .filter(i => i.currentQty > 0)
+    .map(i => ({ supplyId: i.supplyId, qty: i.currentQty }));
+
   cart.push({
     name: selectedProductForModal.name,
     basePrice: selectedProductForModal.price,
     price: finalItemPrice,
     prepTime: selectedProductForModal.prepTime,
     modText: mods.length > 0 ? mods.join(', ') : 'Estándar',
-    recipeUsed: modalIngredientsState.map(i => ({ supplyId: i.supplyId, qty: i.currentQty }))
+    recipeUsed: usedSupplies
   });
 
   closeModal();
+  renderPOSMenu();
   renderCart();
   showToast(`Producto agregado (${formatCLP(finalItemPrice)})`);
 }
@@ -758,6 +884,7 @@ function renderCart() {
 
 function removeCartItem(index) {
   cart.splice(index, 1);
+  renderPOSMenu(); // Actualiza disponibilidad en el catálogo si se liberaron insumos
   renderCart();
 }
 
@@ -773,6 +900,7 @@ function clearCart() {
   cart = [];
   document.getElementById('customer-name').value = '';
   document.getElementById('discount-select').value = '0';
+  renderPOSMenu();
   renderCart();
 }
 
@@ -785,6 +913,39 @@ function confirmOrder() {
   if (cart.length === 0) {
     showToast('Agrega al menos un producto a la orden');
     return;
+  }
+
+  // Validación final acumulada de stock antes de confirmar orden
+  const requiredMap = {};
+  cart.forEach(item => {
+    item.recipeUsed.forEach(r => {
+      requiredMap[r.supplyId] = (requiredMap[r.supplyId] || 0) + r.qty;
+    });
+  });
+
+  for (const [supIdStr, neededQty] of Object.entries(requiredMap)) {
+    const supId = Number(supIdStr);
+    const sup = supplies.find(s => s.id === supId);
+    if (!sup) continue;
+
+    let availableInSystem = sup.stock;
+    if (editingOrderId !== null) {
+      const originalOrd = orders.find(o => o.id === editingOrderId);
+      if (originalOrd) {
+        originalOrd.items.forEach(item => {
+          item.recipeUsed.forEach(r => {
+            if (r.supplyId === supId) availableInSystem += r.qty;
+          });
+        });
+      }
+    }
+
+    if (neededQty > availableInSystem) {
+      const msg = `⚠️ Stock insuficiente de "${sup.name}" (requerido: ${neededQty}, disponible: ${availableInSystem}).`;
+      alert(msg);
+      showToast(msg);
+      return;
+    }
   }
 
   const subtotal = cart.reduce((acc, item) => acc + item.price, 0);

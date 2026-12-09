@@ -369,6 +369,12 @@ body {
   transform: translateY(-2px);
 }
 
+.product-card.out-of-stock-card {
+  opacity: 0.65;
+  border-color: #fca5a5;
+  background: #fff5f5;
+}
+
 .prod-top-row {
   display: flex;
   justify-content: space-between;
@@ -837,7 +843,10 @@ input:focus, select:focus {
 .modal-box {
   background: var(--white);
   width: 100%;
-  max-width: 460px;
+  max-width: 500px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
   border-radius: 12px;
   overflow: hidden;
   box-shadow: 0 15px 30px rgba(0, 0, 0, 0.25);
@@ -850,6 +859,7 @@ input:focus, select:focus {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-shrink: 0;
 }
 
 .close-btn {
@@ -862,6 +872,7 @@ input:focus, select:focus {
 
 .modal-body {
   padding: 18px;
+  overflow-y: auto;
 }
 
 .modal-subtitle {
@@ -870,18 +881,36 @@ input:focus, select:focus {
   margin-bottom: 12px;
 }
 
+.modal-section-label {
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--red-primary);
+  background: var(--red-light);
+  padding: 6px 10px;
+  border-radius: 6px;
+  margin: 10px 0 6px;
+}
+
 .ing-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   padding: 8px 0;
   border-bottom: 1px solid var(--border-color);
+}
+
+.ing-row.ing-depleted {
+  opacity: 0.55;
 }
 
 .qty-stepper {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-shrink: 0;
 }
 
 .step-btn {
@@ -895,9 +924,16 @@ input:focus, select:focus {
   cursor: pointer;
 }
 
-.step-btn:hover {
+.step-btn:hover:not(:disabled) {
   background: var(--red-primary);
   color: var(--white);
+}
+
+.step-btn:disabled {
+  border-color: var(--border-color);
+  color: var(--text-muted);
+  cursor: not-allowed;
+  background: var(--bg-gray);
 }
 
 .modal-footer {
@@ -906,6 +942,7 @@ input:focus, select:focus {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
+  flex-shrink: 0;
 }
 
 /* ================= TOAST ================= */
@@ -923,6 +960,7 @@ input:focus, select:focus {
   pointer-events: none;
   transition: opacity 0.3s;
   z-index: 2000;
+  max-width: 380px;
 }
 
 .toast.show {

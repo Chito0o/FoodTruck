@@ -29,6 +29,20 @@ El sistema permite administrar el flujo completo de atención, cocina, inventari
 
 ## 📦 Registro de Subidas
 
+### Cuarta Subida (Historial de Conteos Físicos, Filtros en Reportes y Contraseñas de Usuarios)
+- **Fecha:** 2026-12-10
+- **Repositorio:** `https://github.com/Chito0o/FoodTruck.git`
+- **Rama:** `develop`
+- **Archivos modificados:**
+  - `index.html`
+  - `styles.css`
+  - `app.js`
+  - `README.md`
+- **Resumen:**
+  - **Inventario / Operario (RF07):** Se añadió la bitácora **Historial de Conteos Físicos Realizados** con registro automático al cuadrar stock y filtro por insumo.
+  - **Reportes / Administrador (RF10 / HU10 / RF11):** Se incorporó filtro de rango de fechas (`Desde` / `Hasta` y botón `Limpiar`) con resumen de período en el **Reporte de Productos Vendidos**, y la columna `Producto` en el **Reporte de Modificaciones Solicitadas**.
+  - **Usuarios y Seguridad (SysAdmin / Login):** Se agregó gestión de **Contraseña / PIN** al crear o editar usuarios (con columna enmascarada en la tabla) y validación estricta de usuario registrado y contraseña en el inicio de sesión.
+
 ### Tercera Subida (Edición/Anulación de Órdenes y Edición de Usuarios)
 - **Fecha:** 2026-12-08
 - **Repositorio:** `https://github.com/Chito0o/FoodTruck.git`

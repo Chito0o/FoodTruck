@@ -20,6 +20,30 @@ let supplies = [
   { id: 11, name: 'Lechuga', unit: 'porciones', purchaseUnit: 'Cabeza de lechuga', portionsPerUnit: 10, stock: 30, min: 10, extraPrice: 300 }
 ];
 
+// Historial de conteos físicos semanales (RF07)
+let physicalCountHistory = [
+  {
+    id: 1,
+    timestamp: '03-12-2026 09:30',
+    supplyId: 4,
+    supplyName: 'Tocino Ahumado',
+    unit: 'tiras',
+    previousStock: 10,
+    physicalStock: 7,
+    diff: -3
+  },
+  {
+    id: 2,
+    timestamp: '03-12-2026 09:30',
+    supplyId: 3,
+    supplyName: 'Queso Cheddar',
+    unit: 'láminas',
+    previousStock: 46,
+    physicalStock: 48,
+    diff: 2
+  }
+];
+
 // Insumos excluidos como ingredientes anexos en hamburguesas (envases y bebidas)
 const EXCLUDED_BURGER_EXTRA_SUPPLY_IDS = [1, 8, 9, 10];
 
@@ -118,13 +142,14 @@ let recipeBuilderItems = [];
 let editingProductId = null; // Controla si el Admin está editando un producto existente
 let editingUserId = null;    // Controla si el Admin de Sistema está editando un usuario existente
 
-// Pedidos precargados (completados y activos de distintos tipos)
+// Pedidos precargados (completados y activos de distintos tipos, con isoDate para filtros HU10)
 let orders = [
   {
     id: 1,
     number: '#001',
     customer: 'Fernanda Muñoz',
     timestamp: '07-12-2026 11:40',
+    isoDate: '2026-12-07',
     status: 'Lista para entrega',
     maxPrepTime: 8,
     discountPct: 0,
@@ -154,7 +179,8 @@ let orders = [
     id: 2,
     number: '#002',
     customer: 'Diego Valdés',
-    timestamp: '07-12-2026 11:55',
+    timestamp: '08-12-2026 11:55',
+    isoDate: '2026-12-08',
     status: 'Lista para entrega',
     maxPrepTime: 7,
     discountPct: 0,
@@ -186,7 +212,8 @@ let orders = [
     id: 3,
     number: '#003',
     customer: 'Camila Torres',
-    timestamp: '07-12-2026 12:08',
+    timestamp: '10-12-2026 12:08',
+    isoDate: '2026-12-10',
     status: 'Nueva orden',
     maxPrepTime: 9,
     discountPct: 0,
@@ -209,7 +236,8 @@ let orders = [
     id: 4,
     number: '#004',
     customer: 'Andrés Silva',
-    timestamp: '07-12-2026 12:12',
+    timestamp: '10-12-2026 12:12',
+    isoDate: '2026-12-10',
     status: 'Nueva orden',
     maxPrepTime: 1,
     discountPct: 0,
@@ -244,15 +272,33 @@ let stockAlerts = [
 ];
 
 let users = [
-  { id: 1, name: 'Viviana Núñez', role: 'Cajero', active: true },
-  { id: 2, name: 'Johana Larrondo', role: 'Operario', active: true },
-  { id: 3, name: 'Génesis Sepúlveda', role: 'Administrador', active: true },
-  { id: 4, name: 'Nelson Bonomi', role: 'Administrador de sistema', active: true }
+  { id: 1, name: 'Viviana Núñez', role: 'Cajero', password: '1234', active: true },
+  { id: 2, name: 'Johana Larrondo', role: 'Operario', password: '1234', active: true },
+  { id: 3, name: 'Génesis Sepúlveda', role: 'Administrador', password: '1234', active: true },
+  { id: 4, name: 'Nelson Bonomi', role: 'Administrador de sistema', password: '1234', active: true }
 ];
 
 // ================= UTILIDADES =================
 function formatCLP(amount) {
   return '$' + Math.round(amount).toLocaleString('es-CL');
+}
+
+function getTodayISODate() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function getOrderISODate(ord) {
+  if (ord.isoDate) return ord.isoDate;
+  const datePart = (ord.timestamp || '').split(' ')[0];
+  const parts = datePart.split('-');
+  if (parts.length === 3 && parts[2].length === 4) {
+    return `${parts[2]}-${parts[1]}-${parts[0]}`;
+  }
+  return '';
 }
 
 function showToast(msg) {
@@ -269,7 +315,6 @@ function getAvailableStockForCart(supplyId) {
 
   let effectiveStock = supply.stock;
 
-  // Si estamos editando una orden existente, sumamos temporalmente su stock reservado original
   if (editingOrderId !== null) {
     const originalOrd = orders.find(o => o.id === editingOrderId);
     if (originalOrd) {
@@ -283,7 +328,6 @@ function getAvailableStockForCart(supplyId) {
     }
   }
 
-  // Restamos lo que ya se agregó en los ítems actuales del carrito
   let reservedInCart = 0;
   cart.forEach(item => {
     if (Array.isArray(item.recipeUsed)) {
@@ -324,7 +368,6 @@ const roleConfig = {
   }
 };
 
-// Mapeo entre el nombre del rol en la tabla de usuarios y la clave interna del sistema
 const roleNameToKey = {
   'Cajero': 'cajero',
   'Operario': 'operario',
@@ -344,7 +387,7 @@ function handleCredentialLogin(e) {
     return;
   }
 
-  // Buscar coincidencia en los usuarios registrados en el módulo SysAdmin
+  // Buscar coincidencia exacta o parcial por nombre en los usuarios registrados
   const matchedUser = users.find(u =>
     u.name.toLowerCase().includes(inputUser.toLowerCase()) ||
     u.role.toLowerCase() === inputUser.toLowerCase()
@@ -356,15 +399,20 @@ function handleCredentialLogin(e) {
       errorBox.classList.remove('hidden');
       return;
     }
+
+    if (matchedUser.password && matchedUser.password !== inputPass) {
+      errorBox.textContent = 'Contraseña incorrecta. Verifica tu clave e intenta nuevamente.';
+      errorBox.classList.remove('hidden');
+      return;
+    }
+
     errorBox.classList.add('hidden');
     const mappedRole = roleNameToKey[matchedUser.role] || 'cajero';
     loginAs(mappedRole, matchedUser.name);
     showToast(`Bienvenido/a, ${matchedUser.name}`);
   } else {
-    // Si es un usuario simulado nuevo no listado en la tabla, ingresa con perfil operativo por defecto
-    errorBox.classList.add('hidden');
-    loginAs('cajero', inputUser);
-    showToast(`Sesión iniciada como ${inputUser}`);
+    errorBox.textContent = 'Usuario no registrado en el sistema.';
+    errorBox.classList.remove('hidden');
   }
 }
 
@@ -379,7 +427,6 @@ function loginAs(role, displayUser = null) {
     : `Rol: ${roleConfig[role].label}`;
   document.getElementById('active-role-badge').textContent = badgeText;
 
-  // Limpiar campos del formulario de login
   const loginForm = document.getElementById('login-form');
   if (loginForm) loginForm.reset();
 
@@ -444,7 +491,6 @@ function renderPOSMenu() {
     : menuProducts.filter(p => p.category === currentMenuFilter);
 
   filtered.forEach(prod => {
-    // Verificar si falta algún insumo de la receta base considerando inventario + carrito actual
     const missingBase = prod.recipe.filter(ing => getAvailableStockForCart(ing.supplyId) < ing.qty);
     const isDepleted = missingBase.length > 0;
 
@@ -570,7 +616,6 @@ function renderCashierActiveOrders() {
   }
 }
 
-// Restaura al inventario los insumos consumidos por los ítems de una orden
 function restoreOrderStock(orderItems) {
   orderItems.forEach(item => {
     if (Array.isArray(item.recipeUsed)) {
@@ -592,7 +637,6 @@ function editExistingOrder(orderId) {
   document.getElementById('customer-name').value = ord.customer;
   document.getElementById('discount-select').value = String(ord.discountPct || 0);
 
-  // Clonar profundamente los ítems para poder editar sin alterar la orden original hasta guardar
   cart = ord.items.map(item => ({
     ...item,
     recipeUsed: Array.isArray(item.recipeUsed) ? item.recipeUsed.map(r => ({ ...r })) : []
@@ -618,10 +662,8 @@ function deleteExistingOrder(orderId) {
     return;
   }
 
-  // Devolver stock consumido por esa orden
   restoreOrderStock(ord.items);
 
-  // Si justo se estaba editando esta orden, salir del modo edición
   if (editingOrderId === ord.id) {
     editingOrderId = null;
     clearCart();
@@ -633,7 +675,6 @@ function deleteExistingOrder(orderId) {
 }
 
 function openCustomizerModal(product) {
-  // Validar stock disponible antes de abrir el producto (considerando lo ya agregado en el carrito)
   const missingIngredients = product.recipe.filter(ing => getAvailableStockForCart(ing.supplyId) < ing.qty);
 
   if (missingIngredients.length > 0) {
@@ -648,7 +689,6 @@ function openCustomizerModal(product) {
   document.getElementById('modal-prod-title').textContent = `${product.icon || ''} ${product.name}`;
   document.getElementById('modal-custom-note').value = '';
 
-  // 1. Ingredientes propios de la receta base
   const baseItems = product.recipe.map(ing => {
     const supply = supplies.find(s => s.id === ing.supplyId);
     const available = getAvailableStockForCart(ing.supplyId);
@@ -663,7 +703,6 @@ function openCustomizerModal(product) {
     };
   });
 
-  // 2. Si es hamburguesa, agregar los demás insumos de comida del sistema como ingredientes anexos (baseQty: 0)
   let annexedItems = [];
   if (product.category === 'Hamburguesas') {
     const baseIds = new Set(product.recipe.map(r => r.supplyId));
@@ -714,7 +753,6 @@ function renderModalIngredients() {
   }
 
   modalIngredientsState.forEach((ing, idx) => {
-    // Insertar separador visual antes del primer ingrediente anexo
     if (ing.isExtraOption && idx === baseGroup.length && extraGroup.length > 0) {
       const extraHeader = document.createElement('div');
       extraHeader.className = 'modal-section-label';
@@ -781,7 +819,6 @@ function closeModal() {
 }
 
 function confirmAddToCart() {
-  // Doble verificación de stock antes de insertar al carrito
   for (const ing of modalIngredientsState) {
     if (ing.currentQty > ing.maxAvailable) {
       showToast(`⚠️ No hay suficiente stock de ${ing.name} (disponible: ${ing.maxAvailable})`);
@@ -810,7 +847,6 @@ function confirmAddToCart() {
 
   const finalItemPrice = selectedProductForModal.price + extraChargeTotal;
 
-  // Guardar solo los ingredientes cuya cantidad final sea > 0 para descontar inventario
   const usedSupplies = modalIngredientsState
     .filter(i => i.currentQty > 0)
     .map(i => ({ supplyId: i.supplyId, qty: i.currentQty }));
@@ -884,7 +920,7 @@ function renderCart() {
 
 function removeCartItem(index) {
   cart.splice(index, 1);
-  renderPOSMenu(); // Actualiza disponibilidad en el catálogo si se liberaron insumos
+  renderPOSMenu();
   renderCart();
 }
 
@@ -915,7 +951,6 @@ function confirmOrder() {
     return;
   }
 
-  // Validación final acumulada de stock antes de confirmar orden
   const requiredMap = {};
   cart.forEach(item => {
     item.recipeUsed.forEach(r => {
@@ -953,14 +988,11 @@ function confirmOrder() {
   const total = subtotal - Math.round(subtotal * (discountPct / 100));
   const maxPrepTime = Math.max(...cart.map(i => i.prepTime));
 
-  // Si estamos editando una orden existente
   if (editingOrderId !== null) {
     const existingOrder = orders.find(o => o.id === editingOrderId);
     if (existingOrder) {
-      // 1. Devolver stock antiguo de la orden
       restoreOrderStock(existingOrder.items);
 
-      // 2. Descontar stock nuevo según los ítems actualizados
       cart.forEach(item => {
         item.recipeUsed.forEach(r => {
           const supply = supplies.find(s => s.id === r.supplyId);
@@ -970,7 +1002,6 @@ function confirmOrder() {
         });
       });
 
-      // 3. Actualizar la orden manteniendo su ID, número y fecha
       existingOrder.customer = customer;
       existingOrder.discountPct = discountPct;
       existingOrder.maxPrepTime = maxPrepTime;
@@ -986,7 +1017,6 @@ function confirmOrder() {
     }
   }
 
-  // Creación de una nueva orden: descuento automático de insumos por receta real (RF06)
   cart.forEach(item => {
     item.recipeUsed.forEach(r => {
       const supply = supplies.find(s => s.id === r.supplyId);
@@ -1004,6 +1034,7 @@ function confirmOrder() {
     number: '#' + String(orderCounter).padStart(3, '0'),
     customer,
     timestamp: formattedDate,
+    isoDate: getTodayISODate(),
     status: 'Nueva orden',
     maxPrepTime,
     discountPct,
@@ -1109,7 +1140,6 @@ function renderKitchenOrders() {
 function markOrderReady(orderId) {
   const ord = orders.find(o => o.id === orderId);
   if (ord) {
-    // Si el cajero estaba editando esta orden justo cuando cocina la terminó, cerramos edición
     if (editingOrderId === ord.id) {
       editingOrderId = null;
       clearCart();
@@ -1142,13 +1172,18 @@ function renderOperarioRecipes() {
 function renderInventoryViews() {
   const selectSupply = document.getElementById('supply-select');
   const alertSelect = document.getElementById('alert-supply-select');
+  const historyFilter = document.getElementById('count-history-filter');
   const countTbody = document.getElementById('physical-count-tbody');
   const statusTbody = document.getElementById('inventory-status-tbody');
 
   const previousSelected = selectSupply.value;
+  const previousHistoryFilter = historyFilter ? historyFilter.value : 'todos';
 
   selectSupply.innerHTML = '';
   alertSelect.innerHTML = '';
+  if (historyFilter) {
+    historyFilter.innerHTML = '<option value="todos">Todos los insumos</option>';
+  }
   countTbody.innerHTML = '';
   statusTbody.innerHTML = '';
 
@@ -1171,6 +1206,9 @@ function renderInventoryViews() {
 
     selectSupply.innerHTML += `<option value="${sup.id}">${sup.name} — Ingreso por: ${sup.purchaseUnit}</option>`;
     alertSelect.innerHTML += `<option value="${sup.id}">${sup.name} (Stock: ${sup.stock} ${sup.unit})</option>`;
+    if (historyFilter) {
+      historyFilter.innerHTML += `<option value="${sup.id}">${sup.name}</option>`;
+    }
 
     countTbody.innerHTML += `
       <tr>
@@ -1205,7 +1243,52 @@ function renderInventoryViews() {
   if (previousSelected) {
     selectSupply.value = previousSelected;
   }
+  if (historyFilter && previousHistoryFilter) {
+    historyFilter.value = previousHistoryFilter;
+  }
+
   updateStockIntakePreview();
+  renderPhysicalCountHistory();
+}
+
+function renderPhysicalCountHistory() {
+  const tbody = document.getElementById('physical-count-history-tbody');
+  if (!tbody) return;
+
+  const filterEl = document.getElementById('count-history-filter');
+  const selectedSupplyId = filterEl ? filterEl.value : 'todos';
+
+  const filteredRecords = selectedSupplyId === 'todos'
+    ? physicalCountHistory
+    : physicalCountHistory.filter(rec => String(rec.supplyId) === String(selectedSupplyId));
+
+  tbody.innerHTML = '';
+
+  if (filteredRecords.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="5" class="subtitle" style="text-align:center;">
+          No hay conteos físicos registrados para el filtro seleccionado.
+        </td>
+      </tr>
+    `;
+    return;
+  }
+
+  filteredRecords.forEach(rec => {
+    const diffLabel = rec.diff > 0 ? `+${rec.diff} ${rec.unit}` : `${rec.diff} ${rec.unit}`;
+    const diffColor = rec.diff < 0 ? '#dc2626' : (rec.diff > 0 ? '#16a34a' : '#1f2937');
+
+    tbody.innerHTML += `
+      <tr class="${rec.diff < 0 ? 'row-low-stock' : ''}">
+        <td>${rec.timestamp}</td>
+        <td><strong>${rec.supplyName}</strong></td>
+        <td>${rec.previousStock} ${rec.unit}</td>
+        <td><strong>${rec.physicalStock} ${rec.unit}</strong></td>
+        <td style="color:${diffColor}; font-weight:700;">${diffLabel}</td>
+      </tr>
+    `;
+  });
 }
 
 function updateStockIntakePreview() {
@@ -1259,12 +1342,26 @@ function applyPhysicalCount() {
     if (inputEl && inputEl.value !== '') {
       const physicalQty = Math.max(0, Number(inputEl.value));
       if (physicalQty !== sup.stock) {
+        const previousQty = sup.stock;
+        const diffQty = physicalQty - previousQty;
+
+        physicalCountHistory.unshift({
+          id: Date.now() + sup.id,
+          timestamp: formattedDate,
+          supplyId: sup.id,
+          supplyName: sup.name,
+          unit: sup.unit,
+          previousStock: previousQty,
+          physicalStock: physicalQty,
+          diff: diffQty
+        });
+
         sup.stock = physicalQty;
         adjustedCount++;
 
         if (sup.stock <= sup.min) {
           stockAlerts.unshift({
-            id: Date.now() + sup.id,
+            id: Date.now() + sup.id + 100,
             supplyName: `${sup.name} (Detectado en Conteo Físico)`,
             available: sup.stock,
             date: formattedDate,
@@ -1284,9 +1381,9 @@ function applyPhysicalCount() {
   refreshAllViews();
 
   if (newAlertsCount > 0) {
-    showToast(`Stock cuadrado (${adjustedCount} ajustados) y ${newAlertsCount} alerta(s) enviada(s) a Administración`);
+    showToast(`Stock cuadrado (${adjustedCount} ajustados), guardado en historial y ${newAlertsCount} alerta(s) enviada(s)`);
   } else {
-    showToast(`Stock cuadrado correctamente: ${adjustedCount} insumo(s) actualizado(s)`);
+    showToast(`Stock cuadrado y registrado en historial: ${adjustedCount} insumo(s) actualizado(s)`);
   }
 }
 
@@ -1490,6 +1587,14 @@ function handleSaveProduct(e) {
   }
 }
 
+function clearSalesDateFilter() {
+  const fromEl = document.getElementById('report-date-from');
+  const toEl = document.getElementById('report-date-to');
+  if (fromEl) fromEl.value = '';
+  if (toEl) toEl.value = '';
+  renderReportsAndAlerts();
+}
+
 function renderReportsAndAlerts() {
   const alertsDiv = document.getElementById('admin-alerts-list');
   alertsDiv.innerHTML = '';
@@ -1513,26 +1618,54 @@ function renderReportsAndAlerts() {
     });
   }
 
-  const salesMap = {};
-  const modsMap = {};
+  const dateFromEl = document.getElementById('report-date-from');
+  const dateToEl = document.getElementById('report-date-to');
+  const summaryEl = document.getElementById('sales-period-summary');
 
-  orders.forEach(ord => {
+  const dateFrom = dateFromEl ? dateFromEl.value : '';
+  const dateTo = dateToEl ? dateToEl.value : '';
+
+  const filteredOrders = orders.filter(ord => {
+    const ordDate = getOrderISODate(ord);
+    if (!ordDate) return true;
+    if (dateFrom && ordDate < dateFrom) return false;
+    if (dateTo && ordDate > dateTo) return false;
+    return true;
+  });
+
+  if (summaryEl) {
+    if (dateFrom || dateTo) {
+      const fromText = dateFrom ? dateFrom.split('-').reverse().join('-') : 'Inicio';
+      const toText = dateTo ? dateTo.split('-').reverse().join('-') : 'Hoy';
+      summaryEl.textContent = `Período: ${fromText} al ${toText} (${filteredOrders.length} orden/es)`;
+    } else {
+      summaryEl.textContent = `Mostrando todas las ventas registradas (${filteredOrders.length} orden/es)`;
+    }
+  }
+
+  const salesMap = {};
+  filteredOrders.forEach(ord => {
     ord.items.forEach(item => {
       if (!salesMap[item.name]) salesMap[item.name] = { qty: 0, total: 0 };
       salesMap[item.name].qty += 1;
       salesMap[item.name].total += item.price;
-
-      if (item.modText && item.modText !== 'Estándar') {
-        modsMap[item.modText] = (modsMap[item.modText] || 0) + 1;
-      }
     });
   });
 
   const salesTbody = document.getElementById('report-sales-tbody');
   salesTbody.innerHTML = '';
-  Object.entries(salesMap)
-    .sort((a, b) => b[1].qty - a[1].qty)
-    .forEach(([prodName, data]) => {
+  const salesEntries = Object.entries(salesMap).sort((a, b) => b[1].qty - a[1].qty);
+
+  if (salesEntries.length === 0) {
+    salesTbody.innerHTML = `
+      <tr>
+        <td colspan="3" class="subtitle" style="text-align:center;">
+          No se registran ventas en el período seleccionado.
+        </td>
+      </tr>
+    `;
+  } else {
+    salesEntries.forEach(([prodName, data]) => {
       salesTbody.innerHTML += `
         <tr>
           <td><strong>${prodName}</strong></td>
@@ -1541,19 +1674,44 @@ function renderReportsAndAlerts() {
         </tr>
       `;
     });
+  }
+
+  const modsMap = {};
+  orders.forEach(ord => {
+    ord.items.forEach(item => {
+      if (item.modText && item.modText !== 'Estándar') {
+        const key = `${item.name}|||${item.modText}`;
+        if (!modsMap[key]) {
+          modsMap[key] = { productName: item.name, modText: item.modText, count: 0 };
+        }
+        modsMap[key].count += 1;
+      }
+    });
+  });
 
   const modsTbody = document.getElementById('report-mods-tbody');
   modsTbody.innerHTML = '';
-  Object.entries(modsMap)
-    .sort((a, b) => b[1] - a[1])
-    .forEach(([mod, count]) => {
+  const modsEntries = Object.values(modsMap).sort((a, b) => b.count - a.count);
+
+  if (modsEntries.length === 0) {
+    modsTbody.innerHTML = `
+      <tr>
+        <td colspan="3" class="subtitle" style="text-align:center;">
+          No se han registrado modificaciones especiales aún.
+        </td>
+      </tr>
+    `;
+  } else {
+    modsEntries.forEach(entry => {
       modsTbody.innerHTML += `
         <tr>
-          <td>${mod}</td>
-          <td><strong>${count}</strong></td>
+          <td><strong>${entry.productName}</strong></td>
+          <td>${entry.modText}</td>
+          <td><strong>${entry.count}</strong></td>
         </tr>
       `;
     });
+  }
 }
 
 function attendAlert(alertId) {
@@ -1565,16 +1723,18 @@ function attendAlert(alertId) {
   }
 }
 
-// ================= MÓDULO ADMIN SISTEMA (CREAR, EDITAR Y ACTIVAR/DESACTIVAR USUARIOS) =================
+// ================= MÓDULO ADMIN SISTEMA (CREAR, EDITAR, CONTRASEÑA Y ACTIVAR/DESACTIVAR USUARIOS) =================
 function renderSysAdmin() {
   const usersTbody = document.getElementById('users-tbody');
   usersTbody.innerHTML = '';
 
   users.forEach(u => {
+    const maskedPass = u.password ? '•'.repeat(u.password.length) : '••••';
     usersTbody.innerHTML += `
       <tr class="${editingUserId === u.id ? 'row-low-stock' : ''}">
         <td><strong>${u.name}</strong></td>
         <td>${u.role}</td>
+        <td><span title="Clave asignada: ${u.password || '1234'}">${maskedPass}</span></td>
         <td><span class="${u.active ? 'badge-ok' : 'badge-out'}">${u.active ? 'Activo' : 'Inactivo'}</span></td>
         <td>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
@@ -1611,6 +1771,14 @@ function editUser(userId) {
   document.getElementById('sysadmin-user-form-title').textContent = `Editando Usuario: ${u.name}`;
   document.getElementById('new-user-name').value = u.name;
   document.getElementById('new-user-role').value = u.role;
+
+  const passInput = document.getElementById('new-user-password');
+  const passLabel = document.getElementById('new-user-password-label');
+  passInput.value = '';
+  passInput.required = false;
+  passInput.placeholder = 'Dejar vacío para mantener';
+  passLabel.textContent = 'Nueva Contraseña (opcional)';
+
   document.getElementById('btn-save-user').textContent = 'Guardar Cambios';
   document.getElementById('btn-cancel-user-edit').classList.remove('app-hidden');
 
@@ -1623,6 +1791,12 @@ function cancelEditUser() {
   const form = document.getElementById('user-form');
   if (form) form.reset();
 
+  const passInput = document.getElementById('new-user-password');
+  const passLabel = document.getElementById('new-user-password-label');
+  passInput.required = true;
+  passInput.placeholder = 'Mín. 4 caracteres';
+  passLabel.textContent = 'Contraseña / PIN *';
+
   document.getElementById('sysadmin-user-form-title').textContent = 'Gestión de Usuarios y Roles (RF13)';
   document.getElementById('btn-save-user').textContent = 'Crear Cuenta';
   document.getElementById('btn-cancel-user-edit').classList.add('app-hidden');
@@ -1634,6 +1808,7 @@ function handleSaveUser(e) {
   e.preventDefault();
   const name = document.getElementById('new-user-name').value.trim();
   const role = document.getElementById('new-user-role').value;
+  const password = document.getElementById('new-user-password').value.trim();
 
   if (!name) return;
 
@@ -1642,15 +1817,22 @@ function handleSaveUser(e) {
     if (u) {
       u.name = name;
       u.role = role;
+      if (password) {
+        u.password = password;
+      }
     }
     cancelEditUser();
     renderSysAdmin();
     showToast(`Usuario "${name}" actualizado correctamente`);
   } else {
-    users.push({ id: Date.now(), name, role, active: true });
+    if (!password) {
+      showToast('Debes asignar una contraseña al nuevo usuario');
+      return;
+    }
+    users.push({ id: Date.now(), name, role, password, active: true });
     e.target.reset();
     renderSysAdmin();
-    showToast('Usuario creado correctamente');
+    showToast(`Usuario "${name}" creado con contraseña asignada`);
   }
 }
 

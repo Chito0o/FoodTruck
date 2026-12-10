@@ -621,6 +621,42 @@ input:focus, select:focus {
   background: var(--bg-gray);
 }
 
+/* Filtros en reportes e historial */
+.date-filter-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 10px;
+  align-items: end;
+  background: var(--bg-gray);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+
+.date-filter-bar .form-group {
+  margin-bottom: 0;
+}
+
+.date-filter-bar input[type="date"] {
+  padding: 7px 10px;
+  font-size: 0.86rem;
+}
+
+.filter-inline-box select {
+  min-width: 210px;
+  padding: 7px 10px;
+  font-size: 0.86rem;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+
 /* Constructor de recetas Admin */
 .recipe-builder-box {
   background: var(--red-light);

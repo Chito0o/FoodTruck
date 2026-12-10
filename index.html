@@ -308,6 +308,36 @@
             </table>
           </div>
         </div>
+
+        <!-- Bitácora / Historial de Conteos Físicos Realizados (RF07) -->
+        <div class="card mt-20">
+          <div class="card-header">
+            <div>
+              <h2>Historial de Conteos Físicos Realizados (RF07)</h2>
+              <p class="subtitle">Respaldo histórico de auditorías semanales y diferencias detectadas</p>
+            </div>
+            <div class="filter-inline-box">
+              <label for="count-history-filter" class="sr-only">Filtrar insumo</label>
+              <select id="count-history-filter" onchange="renderPhysicalCountHistory()">
+                <option value="todos">Todos los insumos</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Fecha / Hora</th>
+                  <th>Insumo</th>
+                  <th>Stock Anterior</th>
+                  <th>Stock Físico</th>
+                  <th>Diferencia</th>
+                </tr>
+              </thead>
+              <tbody id="physical-count-history-tbody"></tbody>
+            </table>
+          </div>
+        </div>
       </section>
 
       <!-- ================= VISTA ADMIN: MENÚ Y RECETAS ================= -->
@@ -413,11 +443,28 @@
         </div>
 
         <div class="two-col-grid mt-20">
-          <!-- Reporte productos vendidos -->
+          <!-- Reporte productos vendidos (RF10 / HU10 con rango de fechas) -->
           <div class="card">
             <div class="card-header">
-              <h2>Reporte de Productos Vendidos (RF10)</h2>
+              <div>
+                <h2>Reporte de Productos Vendidos (RF10)</h2>
+                <p class="subtitle" id="sales-period-summary">Mostrando todas las ventas registradas</p>
+              </div>
             </div>
+
+            <!-- Filtro de período Desde / Hasta (HU10) -->
+            <div class="date-filter-bar">
+              <div class="form-group">
+                <label for="report-date-from">Desde</label>
+                <input type="date" id="report-date-from" onchange="renderReportsAndAlerts()" />
+              </div>
+              <div class="form-group">
+                <label for="report-date-to">Hasta</label>
+                <input type="date" id="report-date-to" onchange="renderReportsAndAlerts()" />
+              </div>
+              <button type="button" class="btn-secondary btn-sm" onclick="clearSalesDateFilter()">Limpiar</button>
+            </div>
+
             <div class="table-responsive">
               <table class="data-table">
                 <thead>
@@ -432,15 +479,19 @@
             </div>
           </div>
 
-          <!-- Reporte requerimientos adicionales -->
+          <!-- Reporte requerimientos adicionales (RF11 con columna Producto) -->
           <div class="card">
             <div class="card-header">
-              <h2>Reporte de Modificaciones Solicitadas (RF11)</h2>
+              <div>
+                <h2>Reporte de Modificaciones Solicitadas (RF11)</h2>
+                <p class="subtitle">Desglose por producto para análisis y ajuste de recetas</p>
+              </div>
             </div>
             <div class="table-responsive">
               <table class="data-table">
                 <thead>
                   <tr>
+                    <th>Producto</th>
                     <th>Modificación / Observación</th>
                     <th>Frecuencia</th>
                   </tr>
@@ -453,6 +504,7 @@
       </section>
 
       <!-- ================= VISTA ADMIN SISTEMA: USUARIOS Y RESPALDOS ================= -->
+      <!-- ================= VISTA ADMIN SISTEMA: USUARIOS Y RESPALDOS ================= -->
       <section id="view-sysadmin" class="view-section">
         <div class="two-col-grid">
           <div class="card">
@@ -462,17 +514,21 @@
             <form id="user-form" onsubmit="handleSaveUser(event)" class="mb-16">
               <div class="form-row">
                 <div class="form-group">
-                  <label>Nombre completo</label>
+                  <label for="new-user-name">Nombre completo *</label>
                   <input type="text" id="new-user-name" required placeholder="Ej: Camila Soto" />
                 </div>
                 <div class="form-group">
-                  <label>Perfil de Acceso</label>
+                  <label for="new-user-role">Perfil de Acceso *</label>
                   <select id="new-user-role">
                     <option value="Cajero">Cajero</option>
                     <option value="Operario">Operario</option>
                     <option value="Administrador">Administrador</option>
                     <option value="Administrador de sistema">Administrador de sistema</option>
                   </select>
+                </div>
+                <div class="form-group">
+                  <label for="new-user-password" id="new-user-password-label">Contraseña / PIN *</label>
+                  <input type="password" id="new-user-password" minlength="4" required placeholder="Mín. 4 caracteres" />
                 </div>
               </div>
               <div style="display:flex; gap:10px;">
@@ -489,6 +545,7 @@
                   <tr>
                     <th>Usuario</th>
                     <th>Rol</th>
+                    <th>Contraseña</th>
                     <th>Estado</th>
                     <th>Acciones</th>
                   </tr>
